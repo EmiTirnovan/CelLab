@@ -1,0 +1,27 @@
+{
+  "automaton": {
+    "name": "Crystal Growth",
+    "description": "O celula goala devine cristal daca are exact `needed` vecini cristal. Pornire: un cristal in centru.",
+    "dimension": 2,
+    "neighborhood_type": "VON_NEUMANN",
+    "cell_types": [
+      { "name": "Empty", "symbol": ".", "color_hex": "#0b132b" },
+      { "name": "Crystal", "symbol": "*", "color_hex": "#a8dadc" }
+    ],
+    "rule": {
+      "neighborhood": "VON_NEUMANN",
+      "constants": { "needed": 1 },
+      "rules": [
+        { "state": "EMPTY", "if": "count(CRYSTAL) == needed", "become": "CRYSTAL" }
+      ]
+    }
+  },
+  "params": {
+    "width": 15,
+    "height": 15,
+    "num_generations": 7,
+    "boundary_type": "FIXED",
+    "init_mode": "CENTER_SEED",
+    "random_seed": 42
+  }
+}

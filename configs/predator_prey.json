@@ -1,0 +1,76 @@
+{
+  "automaton": {
+    "name": "Predator-Prey",
+    "description": "Iepurii se muta aleator pe celule goale si se reproduc dupa breed_age ture. Vulpea mananca un iepure vecin (energy += food_value) sau se muta aleator; energy -= 1 la fiecare tura; moare la energy 0.",
+    "dimension": 2,
+    "neighborhood_type": "MOORE",
+    "cell_types": [
+      { "name": "Empty", "symbol": ".", "color_hex": "#f5f5dc" },
+      { "name": "Rabbit", "symbol": "R", "color_hex": "#a0a0a0" },
+      { "name": "Fox", "symbol": "F", "color_hex": "#ff6600" }
+    ],
+    "rule": {
+      "update": "sequential",
+      "order": "random",
+      "neighborhood": "MOORE",
+      "constants": { "food_value": 4, "breed_age": 3 },
+      "attributes": {
+        "energy": { "default": 0, "FOX": 6 }
+      },
+      "rules": [
+        {
+          "comment": "vulpea moare cand energia ajunge la 0",
+          "state": "FOX",
+          "if": "energy - 1 <= 0",
+          "become": "EMPTY"
+        },
+        {
+          "comment": "vulpea mananca un iepure vecin",
+          "state": "FOX",
+          "move_to": "RABBIT",
+          "set": { "energy": "energy - 1 + food_value" }
+        },
+        {
+          "comment": "altfel se muta aleator",
+          "state": "FOX",
+          "move_to": "EMPTY",
+          "set": { "energy": "energy - 1" }
+        },
+        {
+          "comment": "blocata: doar pierde energie",
+          "state": "FOX",
+          "set": { "energy": "energy - 1" }
+        },
+        {
+          "comment": "iepurele se reproduce dupa breed_age ture (puiul ramane in urma)",
+          "state": "RABBIT",
+          "if": "age >= breed_age",
+          "move_to": "EMPTY",
+          "leave": "RABBIT",
+          "set": { "age": 0 }
+        },
+        { "comment": "iepurele se muta aleator", "state": "RABBIT", "move_to": "EMPTY" }
+      ]
+    }
+  },
+  "params": {
+    "width": 10,
+    "height": 10,
+    "num_generations": 30,
+    "boundary_type": "FIXED",
+    "init_mode": "CUSTOM",
+    "random_seed": 7
+  },
+  "init_ascii": [
+    "..........",
+    ".R....R...",
+    "...F......",
+    "......R..R",
+    ".R........",
+    "....RR..F.",
+    "..........",
+    ".F...R....",
+    "....R...R.",
+    ".........."
+  ]
+}

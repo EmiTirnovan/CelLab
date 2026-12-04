@@ -1,0 +1,30 @@
+{
+  "automaton": {
+    "name": "Cyclic Cellular Automaton",
+    "description": "Fiecare celula x trece in (x+1) mod 4 daca cel putin `threshold` vecini sunt deja in (x+1) mod 4.",
+    "dimension": 2,
+    "neighborhood_type": "MOORE",
+    "cell_types": [
+      { "name": "S0", "symbol": "0", "color_hex": "#264653" },
+      { "name": "S1", "symbol": "1", "color_hex": "#2a9d8f" },
+      { "name": "S2", "symbol": "2", "color_hex": "#e9c46a" },
+      { "name": "S3", "symbol": "3", "color_hex": "#e76f51" }
+    ],
+    "rule": {
+      "neighborhood": "MOORE",
+      "constants": { "threshold": 2 },
+      "rules": [
+        { "if": "count(next_state) >= threshold", "become": "next_state" }
+      ]
+    }
+  },
+  "params": {
+    "width": 4,
+    "height": 3,
+    "num_generations": 10,
+    "boundary_type": "WRAP",
+    "init_mode": "CUSTOM",
+    "random_seed": 42
+  },
+  "init_ascii": ["0011", "0221", "3321"]
+}

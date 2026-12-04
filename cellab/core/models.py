@@ -22,11 +22,19 @@ class CellType:
 
 
 class AutomatonDefinition:
-    def __init__(self, name: str, dimension: int, neighborhood_type: str, automaton_id: int | None = None):
+    VALUE_MODES = ("discrete", "numeric")
+
+    def __init__(self, name: str, dimension: int, neighborhood_type: str, automaton_id: int | None = None,
+                 value_mode: str = "discrete"):
         self.automaton_id = automaton_id if automaton_id is not None else IDGenerator.next_id(IDGenerator.CAT_AUTOMATON)
         self.name = name
         self.dimension = dimension
         self.neighborhood_type = neighborhood_type
+        # "discrete" = celulele au tipuri (stări) din cell_types
+        # "numeric"  = celulele conțin numere (Sandpile, Difuzie) — cell_types sunt opționale
+        if value_mode not in self.VALUE_MODES:
+            raise ValueError(f"value_mode invalid: {value_mode}. Folosește {self.VALUE_MODES}.")
+        self.value_mode = value_mode
         self.cell_types: list[CellType] = []
 
     def add_cell_type(self, name: str, symbol: str, color_hex: str = "#FFFFFF") -> CellType:
@@ -47,6 +55,20 @@ class AutomatonDefinition:
 
     def is_valid_state(self, state_id: int) -> bool:
         return 0 <= state_id < len(self.cell_types)
+
+    def get_state_id_by_name(self, name: str) -> int:
+        """Caută un tip de celulă după nume (fără diferență între majuscule/minuscule) sau simbol."""
+        key = name.strip().upper()
+        for ct in self.cell_types:
+            if ct.name.upper() == key:
+                return ct.state_id
+        for ct in self.cell_types:
+            if ct.symbol == name:
+                return ct.state_id
+        raise ValueError(
+            f"Tipul de celulă '{name}' nu există în automatul '{self.name}'. "
+            f"Tipuri valide: {[ct.name for ct in self.cell_types]}"
+        )
 
 
 class ExperimentParams:

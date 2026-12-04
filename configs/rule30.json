@@ -1,13 +1,14 @@
 {
   "automaton": {
     "name": "Rule 30 (Wolfram 1D)",
+    "description": "Automat elementar 1D (Wolfram). Noua stare = bitul (4*stanga + 2*centru + dreapta) din codul 30.",
     "dimension": 1,
     "neighborhood_type": "ELEMENTARY_1D",
-    "rule": "Rule30",
     "cell_types": [
-      { "name": "Dead",  "symbol": ".", "color_hex": "#1a1a2e" },
+      { "name": "Dead", "symbol": ".", "color_hex": "#1a1a2e" },
       { "name": "Alive", "symbol": "1", "color_hex": "#e94560" }
-    ]
+    ],
+    "rule": { "neighborhood": "ELEMENTARY_1D", "wolfram": 30 }
   },
   "params": {
     "width": 13,

@@ -26,6 +26,11 @@ class GridState:
             [default_border_state for _ in range(width)] for _ in range(height)
         ]
 
+        # Straturi suplimentare per celulă (ex. "age", "energy") folosite de
+        # regula generală pentru automate cu agenți (Predator-Prey, Ecosistem...).
+        # Dicționar: nume_atribut -> matrice height x width.
+        self.layers: dict[str, list[list]] = {}
+
     def is_valid_position(self, row: int, col: int) -> bool:
         return 0 <= row < self.height and 0 <= col < self.width
 
@@ -62,6 +67,7 @@ class GridState:
         )
         # Copiere adâncă (deep copy) a matricii de celule
         cloned.cells = [row[:] for row in self.cells]
+        cloned.layers = {name: [row[:] for row in layer] for name, layer in self.layers.items()}
         return cloned
 
     def get_moore_neighbors(self, row: int, col: int) -> list[int]:
@@ -109,7 +115,7 @@ class GridState:
             for c in range(self.width):
                 state_id = self.cells[r][c]
                 # Găsim simbolul corespunzător state_id-ului din cell_types
-                symbol = "?"
+                symbol = "?" if isinstance(state_id, int) else "~"
                 for ct in cell_types:
                     if ct.state_id == state_id:
                         symbol = ct.symbol
@@ -117,3 +123,14 @@ class GridState:
                 row_chars.append(symbol)
             rendered_rows.append("".join(row_chars))
         return "\n".join(rendered_rows)
+
+    def render_values(self, cell_width: int = 0) -> str:
+        """Afișare numerică (pentru automate cu valori: Sandpile, Difuzie căldură)."""
+        def fmt(v) -> str:
+            if isinstance(v, float):
+                return f"{v:.1f}".rstrip("0").rstrip(".")
+            return str(v)
+
+        texts = [[fmt(v) for v in row] for row in self.cells]
+        w = max(cell_width, max((len(t) for row in texts for t in row), default=1))
+        return "\n".join(" ".join(t.rjust(w) for t in row) for row in texts)

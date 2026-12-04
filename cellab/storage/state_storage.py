@@ -256,6 +256,7 @@ def _automaton_definition_to_dict(defn: AutomatonDefinition) -> dict:
         "name": defn.name,
         "dimension": defn.dimension,
         "neighborhood_type": defn.neighborhood_type,
+        "value_mode": getattr(defn, "value_mode", "discrete"),
         "cell_types": [_cell_type_to_dict(ct) for ct in defn.cell_types],
     }
 
@@ -275,7 +276,7 @@ def _experiment_params_to_dict(params: ExperimentParams) -> dict:
 
 
 def _grid_state_to_dict(gs: GridState) -> dict:
-    return {
+    data = {
         "state_id": gs.state_id,
         "generation_index": gs.generation_index,
         "width": gs.width,
@@ -284,6 +285,9 @@ def _grid_state_to_dict(gs: GridState) -> dict:
         "default_border_state": gs.default_border_state,
         "cells": gs.cells,
     }
+    if gs.layers:
+        data["layers"] = gs.layers
+    return data
 
 
 def _automaton_definition_from_dict(d: dict) -> AutomatonDefinition:
@@ -292,6 +296,7 @@ def _automaton_definition_from_dict(d: dict) -> AutomatonDefinition:
         dimension=d["dimension"],
         neighborhood_type=d["neighborhood_type"],
         automaton_id=d["automaton_id"],
+        value_mode=d.get("value_mode", "discrete"),
     )
     for ct_dict in d["cell_types"]:
         ct = CellType(
@@ -329,4 +334,5 @@ def _grid_state_from_dict(d: dict) -> GridState:
     )
     # Suprascrierea celulelor cu datele din JSON (deep copy)
     gs.cells = [list(row) for row in d["cells"]]
+    gs.layers = {name: [list(row) for row in layer] for name, layer in d.get("layers", {}).items()}
     return gs

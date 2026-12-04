@@ -1,0 +1,35 @@
+{
+  "automaton": {
+    "name": "Epidemic (SIR, probabilistic)",
+    "description": "S -> I cu probabilitatea p pentru fiecare vecin infectat: 1 - (1-p)^k; I -> R dupa recovery_time ture.",
+    "dimension": 2,
+    "neighborhood_type": "MOORE",
+    "cell_types": [
+      { "name": "Susceptible", "symbol": "S", "color_hex": "#4caf50" },
+      { "name": "Infected", "symbol": "I", "color_hex": "#f44336" },
+      { "name": "Recovered", "symbol": "R", "color_hex": "#2196f3" }
+    ],
+    "rule": {
+      "neighborhood": "MOORE",
+      "constants": { "p": 0.3, "recovery_time": 3 },
+      "rules": [
+        {
+          "state": "SUSCEPTIBLE",
+          "if": "count(INFECTED) > 0",
+          "probability": "1 - (1 - p) ** count(INFECTED)",
+          "become": "INFECTED"
+        },
+        { "state": "INFECTED", "if": "age + 1 >= recovery_time", "become": "RECOVERED" }
+      ]
+    }
+  },
+  "params": {
+    "width": 7,
+    "height": 7,
+    "num_generations": 20,
+    "boundary_type": "FIXED",
+    "init_mode": "CUSTOM",
+    "random_seed": 42
+  },
+  "init_ascii": ["SSSSSSS", "SSSSSSS", "SSIISSS", "SSSISSS", "SSSSSSS", "SSSSSIS", "SSSSSIS"]
+}

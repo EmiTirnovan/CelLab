@@ -1,0 +1,29 @@
+{
+  "automaton": {
+    "name": "Heat Diffusion",
+    "description": "Valoare numerica; noua valoare = media dintre celula si vecinii N/S/E/W.",
+    "dimension": 2,
+    "neighborhood_type": "VON_NEUMANN",
+    "value_mode": "numeric",
+    "cell_types": [],
+    "rule": {
+      "neighborhood": "VON_NEUMANN",
+      "rules": [
+        { "become": "round((cell + sum(neighbors)) / (1 + n), 2)" }
+      ]
+    }
+  },
+  "params": {
+    "width": 3,
+    "height": 3,
+    "num_generations": 60,
+    "boundary_type": "FIXED",
+    "init_mode": "CUSTOM",
+    "random_seed": 42
+  },
+  "init_cells": [
+    [0, 0, 0],
+    [0, 100, 0],
+    [0, 0, 0]
+  ]
+}

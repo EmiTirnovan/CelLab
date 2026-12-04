@@ -1,0 +1,36 @@
+{
+  "automaton": {
+    "name": "Schelling Segregation",
+    "description": "Un agent e fericit daca >= 40% din vecinii ocupati sunt din grupul lui; altfel se muta pe o celula goala oarecare.",
+    "dimension": 2,
+    "neighborhood_type": "MOORE",
+    "cell_types": [
+      { "name": "Empty", "symbol": ".", "color_hex": "#eeeeee" },
+      { "name": "A", "symbol": "A", "color_hex": "#1976d2" },
+      { "name": "B", "symbol": "B", "color_hex": "#d32f2f" }
+    ],
+    "rule": {
+      "update": "sequential",
+      "order": "random",
+      "neighborhood": "MOORE",
+      "constants": { "threshold": 0.4 },
+      "rules": [
+        {
+          "state": ["A", "B"],
+          "if": "count_not(EMPTY) > 0 and count(cell) / count_not(EMPTY) < threshold",
+          "move_to": "EMPTY",
+          "range": "any"
+        }
+      ]
+    }
+  },
+  "params": {
+    "width": 8,
+    "height": 8,
+    "num_generations": 30,
+    "boundary_type": "FIXED",
+    "init_mode": "CUSTOM",
+    "random_seed": 42
+  },
+  "init_ascii": ["AABBA.BA", "BA.ABBAB", "ABAB.ABA", "BBA.ABAB", "A.BABA.B", "BABBA.AA", "AB.ABBAB", "BABA.ABA"]
+}

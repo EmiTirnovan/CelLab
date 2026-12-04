@@ -1,0 +1,99 @@
+{
+  "automaton": {
+    "name": "Artificial Ecosystem",
+    "description": "Iarba creste pe celulele goale dupa grass_regrow ture. Iepurii cauta iarba, o mananca (+energie), se reproduc cand au energie mare (puiul apare pe o iarba aleatoare). Vulpile cauta iepuri. Orice animal moare la energie 0.",
+    "dimension": 2,
+    "neighborhood_type": "MOORE",
+    "cell_types": [
+      { "name": "Empty", "symbol": ".", "color_hex": "#5d4037" },
+      { "name": "Grass", "symbol": "g", "color_hex": "#7cb342" },
+      { "name": "Rabbit", "symbol": "R", "color_hex": "#e0e0e0" },
+      { "name": "Fox", "symbol": "F", "color_hex": "#ff6f00" }
+    ],
+    "rule": {
+      "update": "sequential",
+      "order": "random",
+      "neighborhood": "MOORE",
+      "constants": { "grass_regrow": 4, "rabbit_gain": 3, "fox_gain": 6, "rabbit_breed": 8, "fox_breed": 12 },
+      "attributes": {
+        "energy": { "default": 0, "RABBIT": 5, "FOX": 10 }
+      },
+      "rules": [
+        { "comment": "iarba creste", "state": "EMPTY", "if": "age >= grass_regrow", "become": "GRASS" },
+        {
+          "comment": "moarte la energie 0",
+          "state": ["RABBIT", "FOX"],
+          "if": "energy <= 0",
+          "become": "EMPTY"
+        },
+        {
+          "comment": "iepure: reproducere",
+          "state": "RABBIT",
+          "if": "energy > rabbit_breed",
+          "spawn": { "state": "RABBIT", "on": "GRASS" },
+          "set": { "energy": "energy // 2" }
+        },
+        {
+          "comment": "iepure: mananca iarba",
+          "state": "RABBIT",
+          "move_to": "GRASS",
+          "set": { "energy": "energy - 1 + rabbit_gain" }
+        },
+        {
+          "comment": "iepure: se misca",
+          "state": "RABBIT",
+          "move_to": "EMPTY",
+          "set": { "energy": "energy - 1" }
+        },
+        {
+          "state": "RABBIT",
+          "set": { "energy": "energy - 1" }
+        },
+        {
+          "comment": "vulpe: reproducere",
+          "state": "FOX",
+          "if": "energy > fox_breed",
+          "spawn": { "state": "FOX", "on": "GRASS" },
+          "set": { "energy": "energy // 2" }
+        },
+        {
+          "comment": "vulpe: mananca iepure",
+          "state": "FOX",
+          "move_to": "RABBIT",
+          "set": { "energy": "energy - 1 + fox_gain" }
+        },
+        {
+          "comment": "vulpe: se plimba (iarba ramane in urma)",
+          "state": "FOX",
+          "move_to": ["EMPTY", "GRASS"],
+          "leave": "target",
+          "set": { "energy": "energy - 1" }
+        },
+        {
+          "state": "FOX",
+          "set": { "energy": "energy - 1" }
+        }
+      ]
+    }
+  },
+  "params": {
+    "width": 10,
+    "height": 10,
+    "num_generations": 40,
+    "boundary_type": "FIXED",
+    "init_mode": "CUSTOM",
+    "random_seed": 3
+  },
+  "init_ascii": [
+    "gggg..gggg",
+    "gRgg.gggFg",
+    "gggggggggg",
+    "g..ggRgg.g",
+    "gggggggggg",
+    "ggFgg..gRg",
+    "gggggggggg",
+    ".ggRgggg.g",
+    "ggggggFggg",
+    "gg..ggggRg"
+  ]
+}

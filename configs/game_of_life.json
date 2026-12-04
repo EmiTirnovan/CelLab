@@ -1,0 +1,28 @@
+{
+  "automaton": {
+    "name": "Game of Life",
+    "description": "Conway: o celula vie supravietuieste cu 2-3 vecini vii; o celula moarta devine vie cu exact 3.",
+    "dimension": 2,
+    "neighborhood_type": "MOORE",
+    "cell_types": [
+      { "name": "Dead", "symbol": ".", "color_hex": "#111111" },
+      { "name": "Alive", "symbol": "O", "color_hex": "#00e676" }
+    ],
+    "rule": {
+      "neighborhood": "MOORE",
+      "rules": [
+        { "state": "ALIVE", "if": "count(ALIVE) not in (2, 3)", "become": "DEAD" },
+        { "state": "DEAD", "if": "count(ALIVE) == 3", "become": "ALIVE" }
+      ]
+    }
+  },
+  "params": {
+    "width": 8,
+    "height": 8,
+    "num_generations": 20,
+    "boundary_type": "WRAP",
+    "init_mode": "CUSTOM",
+    "random_seed": 42
+  },
+  "init_ascii": [".O......", "..O.....", "OOO.....", "........", "........", "........", "........", "........"]
+}

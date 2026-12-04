@@ -42,6 +42,9 @@ class SimulationEngine:
                 boundary_type=self.params.boundary_type,
             )
 
+        self.rule.reset(self.params.random_seed)
+        self.rule.initialize_grid(grid, self.definition)
+
         self._current_grid = grid
         self._all_states = [grid]
         self.is_stable = False
@@ -56,11 +59,9 @@ class SimulationEngine:
             raise RuntimeError("Lumea nu a fost inițializată. Apelați initialize_world() mai întâi.")
 
         current = self._current_grid
-        next_grid = current.clone_for_next_generation()
-
-        for r in range(current.height):
-            for c in range(current.width):
-                next_grid.set_cell(r, c, self.rule.apply(current, r, c, self.definition))
+        # Regula decide cum se calculează generația următoare
+        # (sincron celulă-cu-celulă sau secvențial, pentru agenți care se mișcă)
+        next_grid = self.rule.compute_next(current, self.definition)
 
         self.is_stable = next_grid.equals(current)
         self._current_grid = next_grid

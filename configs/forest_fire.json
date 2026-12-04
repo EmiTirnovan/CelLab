@@ -1,14 +1,21 @@
 {
   "automaton": {
     "name": "Forest Fire",
+    "description": "FIRE -> EMPTY; TREE -> FIRE daca are cel putin un vecin FIRE; EMPTY -> EMPTY.",
     "dimension": 2,
     "neighborhood_type": "MOORE",
-    "rule": "ForestFireRule",
     "cell_types": [
       { "name": "Empty", "symbol": ".", "color_hex": "#1a0a00" },
-      { "name": "Tree",  "symbol": "T", "color_hex": "#228b22" },
-      { "name": "Fire",  "symbol": "F", "color_hex": "#ff4500" }
-    ]
+      { "name": "Tree", "symbol": "T", "color_hex": "#228b22" },
+      { "name": "Fire", "symbol": "F", "color_hex": "#ff4500" }
+    ],
+    "rule": {
+      "neighborhood": "MOORE",
+      "rules": [
+        { "state": "FIRE", "become": "EMPTY" },
+        { "state": "TREE", "if": "count(FIRE) >= 1", "become": "FIRE" }
+      ]
+    }
   },
   "params": {
     "width": 5,

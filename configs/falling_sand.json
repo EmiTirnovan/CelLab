@@ -1,0 +1,39 @@
+{
+  "automaton": {
+    "name": "Falling Sand",
+    "description": "Nisipul cade jos / jos-stanga / jos-dreapta (si se scufunda prin apa). Apa cade, altfel curge stanga/dreapta. Piatra sta pe loc.",
+    "dimension": 2,
+    "neighborhood_type": "MOORE",
+    "cell_types": [
+      { "name": "Empty", "symbol": ".", "color_hex": "#000000" },
+      { "name": "Sand", "symbol": "S", "color_hex": "#e2c044" },
+      { "name": "Rock", "symbol": "#", "color_hex": "#777777" },
+      { "name": "Water", "symbol": "~", "color_hex": "#2f80ed" }
+    ],
+    "rule": {
+      "update": "sequential",
+      "order": "bottom_up",
+      "neighborhood": "MOORE",
+      "rules": [
+        {
+          "state": "SAND",
+          "move_to": ["EMPTY", "WATER"],
+          "directions": ["S", "SW", "SE"],
+          "choose": "first",
+          "leave": "target"
+        },
+        { "state": "WATER", "move_to": "EMPTY", "directions": ["S", "SW", "SE"], "choose": "first" },
+        { "state": "WATER", "move_to": "EMPTY", "directions": ["W", "E"], "choose": "random" }
+      ]
+    }
+  },
+  "params": {
+    "width": 8,
+    "height": 8,
+    "num_generations": 12,
+    "boundary_type": "FIXED",
+    "init_mode": "CUSTOM",
+    "random_seed": 42
+  },
+  "init_ascii": ["..SSS...", "...S..~~", "..~~....", "........", "...#....", "..###...", "........", "#......#"]
+}

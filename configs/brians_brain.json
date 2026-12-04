@@ -1,14 +1,22 @@
 {
   "automaton": {
     "name": "Brian's Brain",
+    "description": "FIRING -> DYING, DYING -> OFF, OFF -> FIRING daca exact 2 vecini FIRING.",
     "dimension": 2,
     "neighborhood_type": "MOORE",
-    "rule": "BriansBrainRule",
     "cell_types": [
-      { "name": "Off",    "symbol": ".", "color_hex": "#0d0d1a" },
+      { "name": "Off", "symbol": ".", "color_hex": "#0d0d1a" },
       { "name": "Firing", "symbol": "F", "color_hex": "#00d4ff" },
-      { "name": "Dying",  "symbol": "D", "color_hex": "#0066ff" }
-    ]
+      { "name": "Dying", "symbol": "D", "color_hex": "#0066ff" }
+    ],
+    "rule": {
+      "neighborhood": "MOORE",
+      "rules": [
+        { "state": "FIRING", "become": "DYING" },
+        { "state": "DYING", "become": "OFF" },
+        { "state": "OFF", "if": "count(FIRING) == 2", "become": "FIRING" }
+      ]
+    }
   },
   "params": {
     "width": 5,

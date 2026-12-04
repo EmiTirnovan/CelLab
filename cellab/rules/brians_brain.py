@@ -1,25 +1,17 @@
-from cellab.rules.transition_rule import TransitionRule
+from cellab.rules.general_rule import GeneralRule
 
-_OFF = 0
-_ON = 1
-_DYING = 2
+# Stări: 0 = OFF, 1 = FIRING, 2 = DYING (id-uri numerice, ca să funcționeze
+# indiferent de numele date tipurilor de celule în AutomatonDefinition)
+BRIANS_BRAIN_SPEC = {
+    "neighborhood": "MOORE",
+    "rules": [
+        {"state": 1, "become": 2},                          # FIRING -> DYING
+        {"state": 2, "become": 0},                          # DYING  -> OFF
+        {"state": 0, "if": "count(1) == 2", "become": 1},   # OFF -> FIRING dacă exact 2 vecini FIRING
+    ],
+}
 
 
-class BriansBrainRule(TransitionRule):
+class BriansBrainRule(GeneralRule):
     def __init__(self, rule_id: int | None = None):
-        super().__init__(name="Brian's Brain", rule_id=rule_id)
-
-    def apply(self, grid, row: int, col: int, definition) -> int:
-        current = grid.get_cell(row, col)
-
-        if current == _ON:
-            return _DYING
-
-        if current == _DYING:
-            return _OFF
-
-        neighbors = grid.get_moore_neighbors(row, col)
-        if grid.count_neighbors_in_state(neighbors, _ON) == 2:
-            return _ON
-
-        return _OFF
+        super().__init__(BRIANS_BRAIN_SPEC, name="Brian's Brain", rule_id=rule_id)

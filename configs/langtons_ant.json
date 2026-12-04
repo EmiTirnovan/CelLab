@@ -1,0 +1,80 @@
+{
+  "automaton": {
+    "name": "Langton's Ant",
+    "description": "Furnica e codificata in starea celulei: AW_x = furnica pe celula alba cu directia x, AB_x = pe celula neagra. Pe alb: intoarce dreapta, alb->negru, inainteaza. Pe negru: intoarce stanga, negru->alb, inainteaza.",
+    "dimension": 2,
+    "neighborhood_type": "VON_NEUMANN",
+    "cell_types": [
+      { "name": "White", "symbol": ".", "color_hex": "#ffffff" },
+      { "name": "Black", "symbol": "#", "color_hex": "#000000" },
+      { "name": "AW_N", "symbol": "^", "color_hex": "#ff0000" },
+      { "name": "AW_E", "symbol": ">", "color_hex": "#ff0000" },
+      { "name": "AW_S", "symbol": "v", "color_hex": "#ff0000" },
+      { "name": "AW_W", "symbol": "<", "color_hex": "#ff0000" },
+      { "name": "AB_N", "symbol": "n", "color_hex": "#aa0000" },
+      { "name": "AB_E", "symbol": "e", "color_hex": "#aa0000" },
+      { "name": "AB_S", "symbol": "s", "color_hex": "#aa0000" },
+      { "name": "AB_W", "symbol": "w", "color_hex": "#aa0000" }
+    ],
+    "rule": {
+      "neighborhood": "VON_NEUMANN",
+      "rules": [
+        {
+          "comment": "furnica pleaca: celula alba devine neagra",
+          "state": ["AW_N", "AW_E", "AW_S", "AW_W"],
+          "become": "BLACK"
+        },
+        {
+          "comment": "furnica pleaca: celula neagra devine alba",
+          "state": ["AB_N", "AB_E", "AB_S", "AB_W"],
+          "become": "WHITE"
+        },
+        {
+          "comment": "vine furnica de jos, orientata spre N",
+          "state": ["WHITE", "BLACK"],
+          "if": "nb('S') in (AW_W, AB_E)",
+          "become": "AW_N if cell == WHITE else AB_N"
+        },
+        {
+          "comment": "vine furnica din stanga, orientata spre E",
+          "state": ["WHITE", "BLACK"],
+          "if": "nb('W') in (AW_N, AB_S)",
+          "become": "AW_E if cell == WHITE else AB_E"
+        },
+        {
+          "comment": "vine furnica de sus, orientata spre S",
+          "state": ["WHITE", "BLACK"],
+          "if": "nb('N') in (AW_E, AB_W)",
+          "become": "AW_S if cell == WHITE else AB_S"
+        },
+        {
+          "comment": "vine furnica din dreapta, orientata spre W",
+          "state": ["WHITE", "BLACK"],
+          "if": "nb('E') in (AW_S, AB_N)",
+          "become": "AW_W if cell == WHITE else AB_W"
+        }
+      ]
+    }
+  },
+  "params": {
+    "width": 11,
+    "height": 11,
+    "num_generations": 50,
+    "boundary_type": "WRAP",
+    "init_mode": "CUSTOM",
+    "random_seed": 42
+  },
+  "init_ascii": [
+    "...........",
+    "...........",
+    "...........",
+    "...........",
+    "...........",
+    ".....^.....",
+    "...........",
+    "...........",
+    "...........",
+    "...........",
+    "..........."
+  ]
+}

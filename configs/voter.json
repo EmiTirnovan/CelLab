@@ -1,0 +1,28 @@
+{
+  "automaton": {
+    "name": "Voter Model",
+    "description": "Fiecare celula adopta opinia majoritara a vecinilor; la egalitate ramane neschimbata.",
+    "dimension": 2,
+    "neighborhood_type": "MOORE",
+    "cell_types": [
+      { "name": "A", "symbol": "A", "color_hex": "#1976d2" },
+      { "name": "B", "symbol": "B", "color_hex": "#d32f2f" }
+    ],
+    "rule": {
+      "neighborhood": "MOORE",
+      "rules": [
+        { "state": "A", "if": "count(B) > count(A)", "become": "B" },
+        { "state": "B", "if": "count(A) > count(B)", "become": "A" }
+      ]
+    }
+  },
+  "params": {
+    "width": 4,
+    "height": 3,
+    "num_generations": 10,
+    "boundary_type": "WRAP",
+    "init_mode": "CUSTOM",
+    "random_seed": 42
+  },
+  "init_ascii": ["AABA", "BBAA", "ABBB"]
+}

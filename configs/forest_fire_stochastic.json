@@ -1,0 +1,41 @@
+{
+  "automaton": {
+    "name": "Forest Fire (stochastic)",
+    "description": "Extensia stocastica: EMPTY -> TREE cu probabilitatea p, TREE -> FIRE spontan cu probabilitatea q.",
+    "dimension": 2,
+    "neighborhood_type": "MOORE",
+    "cell_types": [
+      { "name": "Empty", "symbol": ".", "color_hex": "#1a0a00" },
+      { "name": "Tree", "symbol": "T", "color_hex": "#228b22" },
+      { "name": "Fire", "symbol": "F", "color_hex": "#ff4500" }
+    ],
+    "rule": {
+      "neighborhood": "MOORE",
+      "constants": { "p": 0.05, "q": 0.002 },
+      "rules": [
+        { "state": "FIRE", "become": "EMPTY" },
+        { "state": "TREE", "if": "count(FIRE) >= 1", "become": "FIRE" },
+        { "state": "TREE", "probability": "q", "become": "FIRE" },
+        { "state": "EMPTY", "probability": "p", "become": "TREE" }
+      ]
+    }
+  },
+  "params": {
+    "width": 12,
+    "height": 8,
+    "num_generations": 30,
+    "boundary_type": "FIXED",
+    "init_mode": "CUSTOM",
+    "random_seed": 42
+  },
+  "init_ascii": [
+    "TTTT.TTTTT.T",
+    "TT.TTTT.TTTT",
+    ".TTTFTTTT.TT",
+    "TTTTTTT.TTTT",
+    "T.TTTT.TTTTT",
+    "TTT.TTTTTT.T",
+    "TTTTTT.TTTTT",
+    "T.TTTTTTT.TT"
+  ]
+}

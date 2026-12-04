@@ -1,0 +1,36 @@
+{
+  "automaton": {
+    "name": "Traffic (circular road)",
+    "description": "Drum circular 1D: o masina avanseaza daca celula din fata e libera, altfel sta (regula 184).",
+    "dimension": 1,
+    "neighborhood_type": "ELEMENTARY_1D",
+    "cell_types": [
+      { "name": "Empty", "symbol": ".", "color_hex": "#333333" },
+      { "name": "Car", "symbol": "C", "color_hex": "#ffcc00" }
+    ],
+    "rule": {
+      "neighborhood": "ELEMENTARY_1D",
+      "rules": [
+        {
+          "comment": "masina pleaca daca in fata e liber",
+          "state": "CAR",
+          "become": "CAR if nb('E') == CAR else EMPTY"
+        },
+        {
+          "comment": "vine masina din spate",
+          "state": "EMPTY",
+          "become": "CAR if nb('W') == CAR else EMPTY"
+        }
+      ]
+    }
+  },
+  "params": {
+    "width": 10,
+    "height": 1,
+    "num_generations": 10,
+    "boundary_type": "WRAP",
+    "init_mode": "CUSTOM",
+    "random_seed": 42
+  },
+  "init_ascii": ["..C.CC..C."]
+}

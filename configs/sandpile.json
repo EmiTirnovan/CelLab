@@ -1,0 +1,30 @@
+{
+  "automaton": {
+    "name": "Sandpile",
+    "description": "Celulele contin numar de graunte. O celula cu >= 4 graunte se prabuseste: pierde 4 si fiecare vecin N/S/E/W primeste 1.",
+    "dimension": 2,
+    "neighborhood_type": "VON_NEUMANN",
+    "value_mode": "numeric",
+    "cell_types": [],
+    "rule": {
+      "neighborhood": "VON_NEUMANN",
+      "constants": { "limit": 4 },
+      "rules": [
+        { "become": "cell - (limit if cell >= limit else 0) + sum(1 for x in neighbors if x >= limit)" }
+      ]
+    }
+  },
+  "params": {
+    "width": 3,
+    "height": 3,
+    "num_generations": 50,
+    "boundary_type": "FIXED",
+    "init_mode": "CUSTOM",
+    "random_seed": 42
+  },
+  "init_cells": [
+    [0, 1, 2],
+    [2, 8, 1],
+    [1, 2, 0]
+  ]
+}
