@@ -67,8 +67,23 @@ Rule 30, Brian's Brain, Cyclic CA, Langton's Ant, Forest Fire (determinist + sto
 Predator–Prey, Epidemic (determinist + probabilist), Schelling, Voter, Crystal Growth, Heat Diffusion,
 Falling Sand, Artificial Ecosystem, plus Game of Life.
 
+### Interfața grafică
+
+```bash
+python3 gui_app.py          # se deschide http://127.0.0.1:8765 în browser
+```
+
+Rulează local (server din biblioteca standard + pagină web), fără dependențe și fără apeluri externe.
+- **Descriere**: alegi un automat din `configs/` sau scrii/editezi regula JSON; butonul *Validează* arată erorile clar.
+- **Parametri**: dimensiuni, număr de generații, margini fixe/toroidale, seed, păstrarea generațiilor intermediare.
+- **Stare inițială**: din configurație / aleatoare / o celulă în centru / goală, plus desenare cu mouse-ul pe hartă.
+- **Vizualizare**: play/pauză, slider pe generații (← → Space), vedere spațiu-timp pentru automatele 1D, culori pentru valori numerice.
+- **Analiză** (întrebările din enunț): starea după N generații, starea stabilă, ciclul (perioada), numărul de celule
+  pe tip (bare + grafic în timp), căutarea unei configurații în toate generațiile.
+- **Experimente**: salvare în `saved_experiments/` și redeschidere.
+
 ```bash
 python3 main_l2_demo.py                         # rulează toate automatele
 python3 main_l2_demo.py configs/langtons_ant.json
-python3 -m unittest                             # 103 teste
+python3 -m unittest                             # toate testele
 ```

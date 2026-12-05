@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CelLab — simulator de automate celulare</title>
+<style>
+  :root {
+    --bg: #12151c; --panel: #1a1e28; --panel2: #222736; --line: #2e3446;
+    --text: #e6e8ee; --muted: #8d94a8; --accent: #5b8cff; --accent2: #3d6ee6;
+    --ok: #3ecf8e; --err: #ff6b6b; --warn: #f5b942;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 16px;
+    border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font-size: 15px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+  header h1 span { color: var(--accent); }
+  #status { margin-left: auto; color: var(--muted); font-size: 12px; }
+  #status.err { color: var(--err); } #status.ok { color: var(--ok); }
+
+  .layout { display: grid; grid-template-columns: 370px 1fr 300px; height: calc(100% - 48px); }
+  aside, .right { overflow-y: auto; background: var(--panel); }
+  aside { border-right: 1px solid var(--line); }
+  .right { border-left: 1px solid var(--line); }
+  section { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted);
+    margin: 0 0 10px; font-weight: 650; display: flex; align-items: center; gap: 6px; }
+  h2 .num { background: var(--accent); color: #fff; border-radius: 50%; width: 17px; height: 17px;
+    display: inline-grid; place-items: center; font-size: 10px; }
+
+  label { display: block; color: var(--muted); font-size: 11.5px; margin-bottom: 3px; }
+  input, select, textarea, button { font: inherit; color: var(--text); }
+  input[type=number], input[type=text], select, textarea {
+    width: 100%; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px;
+    padding: 6px 8px; outline: none; }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  textarea { font-family: var(--mono); font-size: 11.5px; resize: vertical; line-height: 1.4; }
+  #editor { height: 300px; white-space: pre; tab-size: 2; }
+  .row { display: grid; gap: 8px; margin-bottom: 8px; }
+  .r2 { grid-template-columns: 1fr 1fr; } .r3 { grid-template-columns: 1fr 1fr 1fr; }
+  .check { display: flex; align-items: center; gap: 6px; color: var(--text); font-size: 12.5px; margin: 4px 0 0; }
+
+  button { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px;
+    padding: 6px 10px; cursor: pointer; white-space: nowrap; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: var(--accent2); }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  #runBtn { width: 100%; padding: 10px; font-size: 14px; margin-top: 4px; }
+  .desc { color: var(--muted); font-size: 12px; margin: 6px 0 8px; }
+  .msg { font-size: 12px; margin-top: 8px; padding: 7px 9px; border-radius: 6px; white-space: pre-wrap;
+    word-break: break-word; display: none; }
+  .msg.show { display: block; }
+  .msg.ok { background: rgba(62,207,142,.1); color: var(--ok); border: 1px solid rgba(62,207,142,.3); }
+  .msg.err { background: rgba(255,107,107,.1); color: var(--err); border: 1px solid rgba(255,107,107,.3); }
+  details summary { cursor: pointer; color: var(--muted); font-size: 12px; margin-top: 8px; }
+  details .help { font-size: 11.5px; color: var(--muted); }
+  details .help code { font-family: var(--mono); color: var(--text); background: var(--panel2);
+    padding: 0 3px; border-radius: 3px; }
+
+  .palette { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .swatch { display: flex; align-items: center; gap: 5px; padding: 3px 7px 3px 3px; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--panel2); cursor: pointer; font-size: 11.5px; }
+  .swatch i { width: 16px; height: 16px; border-radius: 4px; border: 1px solid rgba(255,255,255,.2);
+    display: grid; place-items: center; font-style: normal; font-family: var(--mono); font-size: 10px; }
+  .swatch.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+
+  /* centru */
+  main { display: flex; flex-direction: column; min-width: 0; }
+  .toolbar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line);
+    background: var(--panel); flex-wrap: wrap; }
+  .toolbar button { padding: 5px 9px; min-width: 34px; }
+  #slider { flex: 1; min-width: 140px; accent-color: var(--accent); }
+  #genLabel { font-variant-numeric: tabular-nums; min-width: 120px; text-align: right; color: var(--muted); }
+  #genLabel b { color: var(--text); }
+  .toolbar select { width: auto; padding: 4px 6px; }
+  .stage { flex: 1; display: grid; place-items: center; overflow: auto; padding: 16px; position: relative; }
+  canvas#grid { image-rendering: pixelated; border-radius: 4px; box-shadow: 0 0 0 1px var(--line); cursor: crosshair; }
+  #hover { position: absolute; left: 12px; bottom: 10px; font-size: 12px; color: var(--muted);
+    font-family: var(--mono); background: rgba(18,21,28,.85); padding: 3px 8px; border-radius: 5px; }
+  #banner { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); font-size: 12px;
+    background: rgba(245,185,66,.12); color: var(--warn); border: 1px solid rgba(245,185,66,.35);
+    padding: 4px 10px; border-radius: 6px; display: none; }
+
+  /* analiză */
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; font-size: 12.5px; }
+  .kv dt { color: var(--muted); } .kv dd { margin: 0; text-align: right; font-weight: 600; }
+  .note { font-size: 11.5px; color: var(--muted); margin-top: 8px; }
+  .bars .bar { display: grid; grid-template-columns: 14px 1fr auto; align-items: center; gap: 7px;
+    font-size: 12px; margin-bottom: 5px; }
+  .bars .bar i { width: 12px; height: 12px; border-radius: 3px; }
+  .bars .track { height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; grid-column: 2 / 4; }
+  .bars .fill { height: 100%; border-radius: 3px; }
+  .bars .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bars .val { font-variant-numeric: tabular-nums; color: var(--muted); }
+  canvas#chart { width: 100%; height: 140px; display: block; margin-top: 6px; }
+  #patternResult { font-size: 12px; margin-top: 6px; }
+  .gens { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .gens a { color: var(--accent); cursor: pointer; font-variant-numeric: tabular-nums; }
+  #expList { margin-top: 8px; max-height: 160px; overflow-y: auto; }
+  #expList div { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 4px 0;
+    border-bottom: 1px solid var(--line); font-size: 11.5px; }
+  #expList span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+  #expList button { padding: 2px 8px; font-size: 11px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cel<span>Lab</span> — simulator de automate celulare</h1>
+  <div id="status">Se încarcă…</div>
+</header>
+
+<div class="layout">
+  <!-- ===================== STÂNGA: descriere + parametri ===================== -->
+  <aside>
+    <section>
+      <h2><span class="num">1</span> Descrierea automatului</h2>
+      <div class="row" style="grid-template-columns: 1fr auto;">
+        <select id="preset"></select>
+        <button id="loadPreset" title="Încarcă automatul ales">Încarcă</button>
+      </div>
+      <div class="desc" id="presetDesc"></div>
+      <textarea id="editor" spellcheck="false"></textarea>
+      <div class="btns" style="margin-top:8px">
+        <button id="validateBtn">✓ Validează</button>
+        <button id="formatBtn">Formatează</button>
+      </div>
+      <div class="msg" id="validation"></div>
+      <details>
+        <summary>Cum se scrie o regulă?</summary>
+        <div class="help">
+          <p>Fiecare regulă: <code>{"state": S, "if": condiție, "probability": p, "become": nouaStare}</code>.
+            Prima regulă potrivită câștigă; altfel celula rămâne la fel.</p>
+          <p>În condiții: <code>cell</code>, <code>next_state</code>, <code>age</code>, <code>n</code>,
+            numele stărilor (<code>FIRE</code>), <code>count(FIRE)</code>, <code>count_not(EMPTY)</code>,
+            <code>nb('N')</code>, <code>rand()</code>, <code>sum(neighbors)</code>, constante.</p>
+          <p>Agenți (<code>"update": "sequential"</code>): <code>move_to</code>, <code>directions</code>,
+            <code>range</code>, <code>leave</code>, <code>spawn</code>, <code>set</code>.</p>
+        </div>
+      </details>
+    </section>
+
+    <section>
+      <h2><span class="num">2</span> Parametrii simulării</h2>
+      <div class="row r3">
+        <div><label>Lățime</label><input type="number" id="width" min="1" max="300"></div>
+        <div><label>Înălțime</label><input type="number" id="height" min="1" max="300"></div>
+        <div><label>Generații</label><input type="number" id="gens" min="1" max="5000"></div>
+      </div>
+      <div class="row r2">
+        <div><label>Margini</label>
+          <select id="boundary"><option value="FIXED">Fixe</option><option value="WRAP">Toroidale (wrap)</option></select></div>
+        <div><label>Seed aleator</label><input type="number" id="seed"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="storeInter" checked> Păstrează generațiile intermediare</label>
+    </section>
+
+    <section>
+      <h2><span class="num">3</span> Starea inițială</h2>
+      <div class="row" style="grid-template-columns: 1fr auto;">
+        <select id="initMode">
+          <option value="config">Din configurație</option>
+          <option value="random">Aleatoare</option>
+          <option value="center">O celulă în centru</option>
+          <option value="empty">Goală</option>
+        </select>
+        <button id="applyInit">Generează</button>
+      </div>
+      <div class="desc" style="margin:4px 0 0">Click / trage pe hartă (la generația 0) ca să desenezi cu starea aleasă:</div>
+      <div class="palette" id="palette"></div>
+      <div id="numericPaint" style="display:none; margin-top:8px">
+        <label>Valoarea de desenat (și pentru „O celulă în centru”)</label><input type="number" id="paintValue" value="100" step="any">
+      </div>
+    </section>
+
+    <section>
+      <button class="primary" id="runBtn">▶ Rulează simularea</button>
+    </section>
+  </aside>
+
+  <!-- ===================== CENTRU: harta ===================== -->
+  <main>
+    <div class="toolbar">
+      <button id="firstBtn" title="Prima generație (Home)">⏮</button>
+      <button id="prevBtn" title="Înapoi (←)">◀</button>
+      <button id="playBtn" title="Play / pauză (Space)">▶</button>
+      <button id="nextBtn" title="Înainte (→)">▶|</button>
+      <button id="lastBtn" title="Ultima generație (End)">⏭</button>
+      <input type="range" id="slider" min="0" max="0" value="0">
+      <span id="genLabel">Generația <b>0</b></span>
+      <select id="speed" title="Viteza">
+        <option value="1000">0.5×</option><option value="400">1×</option>
+        <option value="150" selected>2×</option><option value="60">5×</option><option value="16">max</option>
+      </select>
+      <label class="check" style="margin:0" id="spaceTimeWrap" title="Automatele 1D: generațiile una sub alta">
+        <input type="checkbox" id="spaceTime" checked> spațiu-timp</label>
+      <label class="check" style="margin:0"><input type="checkbox" id="gridLines" checked> linii</label>
+    </div>
+    <div class="stage" id="stage">
+      <div id="banner"></div>
+      <canvas id="grid"></canvas>
+      <div id="hover"></div>
+    </div>
+  </main>
+
+  <!-- ===================== DREAPTA: analiză ===================== -->
+  <div class="right">
+    <section>
+      <h2>Analiza simulării</h2>
+      <dl class="kv" id="summary"><dt>Rulează o simulare</dt><dd></dd></dl>
+      <div class="note" id="summaryNote"></div>
+    </section>
+    <section>
+      <h2 id="countsTitle">Celule pe tip — generația 0</h2>
+      <div class="bars" id="bars"></div>
+      <canvas id="chart"></canvas>
+    </section>
+    <section>
+      <h2>Apare o configurație?</h2>
+      <label>Model (simboluri ale stărilor, <code style="font-family:var(--mono)">?</code> = orice)</label>
+      <textarea id="pattern" rows="3" placeholder="ex. pentru Game of Life:&#10;.O.&#10;..O&#10;OOO"></textarea>
+      <div class="btns" style="margin-top:6px">
+        <button id="patternBtn">Caută în toate generațiile</button>
+        <button id="patternFromSel" title="Folosește harta generației curente ca model">Generația curentă</button>
+      </div>
+      <div id="patternResult"></div>
+    </section>
+    <section>
+      <h2>Experimente salvate</h2>
+      <div class="row" style="grid-template-columns: 1fr auto;">
+        <input type="text" id="expName" placeholder="nume experiment">
+        <button id="saveBtn">Salvează</button>
+      </div>
+      <div id="expList"></div>
+    </section>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+
+// ---------------------------------------------------------------- stare
+const S = {
+  definition: null,     // {name, value_mode, cell_types:[{id,name,symbol,color}]}
+  configCells: null,    // matricea din fișierul de configurație
+  initCells: null,      // starea inițială curentă (editabilă)
+  states: [],           // [{gen, cells}] rezultate
+  analysis: null,
+  idx: 0,               // indexul generației afișate în S.states
+  paint: 1,             // starea folosită la desenare
+  playing: null,
+  dirty: false,         // starea inițială / descrierea s-au schimbat după ultima rulare
+  numRange: [0, 1],
+};
+
+// ---------------------------------------------------------------- utilitare
+async function api(path, body) {
+  const opts = body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const res = await fetch(path, opts);
+  const data = await res.json().catch(() => ({ error: "Răspuns invalid de la server." }));
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+
+function status(text, kind = "") { const s = $("status"); s.textContent = text; s.className = kind; }
+
+function showMsg(el, text, kind) {
+  el.textContent = text; el.className = "msg show " + kind;
+}
+function hideMsg(el) { el.className = "msg"; }
+
+// JSON frumos: obiectele / listele scurte rămân pe un singur rând
+function inline(v) {
+  if (v === null || typeof v !== "object") return JSON.stringify(v) ?? "null";
+  if (Array.isArray(v)) return "[" + v.map(inline).join(", ") + "]";
+  const e = Object.entries(v);
+  return e.length ? "{ " + e.map(([k, x]) => JSON.stringify(k) + ": " + inline(x)).join(", ") + " }" : "{}";
+}
+function pretty(v, ind = "") {
+  const one = inline(v);
+  if (v === null || typeof v !== "object" || one.length + ind.length <= 90) return one;
+  const nx = ind + "  ";
+  if (Array.isArray(v)) return "[\n" + v.map((x) => nx + pretty(x, nx)).join(",\n") + "\n" + ind + "]";
+  return "{\n" + Object.entries(v).map(([k, x]) => nx + JSON.stringify(k) + ": " + pretty(x, nx)).join(",\n") + "\n" + ind + "}";
+}
+
+function readAutomaton() {
+  try { return JSON.parse($("editor").value); }
+  catch (e) { throw new Error("JSON invalid în descriere: " + e.message); }
+}
+
+function readParams() {
+  return {
+    width: +$("width").value, height: +$("height").value, num_generations: +$("gens").value,
+    boundary_type: $("boundary").value, random_seed: +$("seed").value,
+    store_intermediate: $("storeInter").checked,
+  };
+}
+
+function setParams(p) {
+  $("width").value = p.width; $("height").value = p.height; $("gens").value = p.num_generations;
+  $("boundary").value = p.boundary_type || "FIXED"; $("seed").value = p.random_seed ?? 42;
+  $("storeInter").checked = p.store_intermediate !== false;
+}
+
+const isNumeric = () => S.definition && S.definition.value_mode === "numeric";
+
+function hexToRgb(h) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(h || ""); if (!m) return [255, 255, 255];
+  const n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255];
+}
+// culoare vizibilă pe fundal închis (pentru grafic / bare)
+function visible(h) {
+  const [r, g, b] = hexToRgb(h);
+  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  if (lum > 0.25) return `rgb(${r},${g},${b})`;
+  const mix = (x) => Math.round(x + (230 - x) * 0.55);
+  return `rgb(${mix(r)},${mix(g)},${mix(b)})`;
+}
+// paletă pentru valori numerice (albastru închis -> galben)
+const RAMP = [[13, 8, 135], [126, 3, 168], [204, 71, 120], [248, 149, 64], [240, 249, 33]];
+function rampColor(t) {
+  t = Math.max(0, Math.min(1, t)) * (RAMP.length - 1);
+  const i = Math.min(Math.floor(t), RAMP.length - 2), f = t - i;
+  const c = RAMP[i].map((v, k) => Math.round(v + (RAMP[i + 1][k] - v) * f));
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+function fmtNum(v) { return Number.isInteger(v) ? String(v) : (+v.toFixed(1)).toString(); }
+
+function stateName(v) {
+  if (isNumeric()) return "valoare " + fmtNum(v);
+  const ct = S.definition.cell_types[v]; return ct ? `${ct.name} (${ct.symbol})` : "?" + v;
+}
+
+// ---------------------------------------------------------------- încărcare automat
+async function loadPresets() {
+  const { presets } = await api("/api/presets");
+  const sel = $("preset");
+  sel.innerHTML = presets.map((p) => `<option value="${p.file}">${p.name}</option>`).join("");
+  sel._data = Object.fromEntries(presets.map((p) => [p.file, p]));
+  const def = presets.find((p) => p.file === "forest_fire.json") || presets[0];
+  if (def) { sel.value = def.file; await loadPreset(def.file); }
+}
+
+async function loadPreset(file) {
+  stop();
+  const d = await api("/api/preset?file=" + encodeURIComponent(file));
+  $("editor").value = pretty(d.automaton);
+  $("presetDesc").textContent = d.automaton.description || "";
+  setParams(d.params);
+  $("initMode").value = "config";
+  S.configCells = d.config_cells;
+  applyDefinition(d.definition, d.rule);
+  setInitial(d.init_cells);
+  hideMsg($("validation"));
+  status(`Automat încărcat: ${d.definition.name}`, "ok");
+  await refreshExperiments();
+}
+
+function applyDefinition(def, rule) {
+  S.definition = def;
+  const pal = $("palette");
+  $("numericPaint").style.display = def.value_mode === "numeric" ? "block" : "none";
+  if (def.value_mode === "numeric") {
+    pal.innerHTML = "";
+  } else {
+    if (S.paint >= def.cell_types.length) S.paint = Math.min(1, def.cell_types.length - 1);
+    pal.innerHTML = def.cell_types.map((ct) => {
+      const [r, g, b] = hexToRgb(ct.color);
+      const fg = (0.2126 * r + 0.7152 * g + 0.0722 * b) > 140 ? "#000" : "#fff";
+      return `<div class="swatch ${ct.id === S.paint ? "sel" : ""}" data-id="${ct.id}" title="${ct.name}">
+        <i style="background:${ct.color};color:${fg}">${ct.symbol}</i>${ct.name}</div>`;
+    }).join("");
+    pal.querySelectorAll(".swatch").forEach((el) => el.onclick = () => {
+      S.paint = +el.dataset.id;
+      pal.querySelectorAll(".swatch").forEach((x) => x.classList.toggle("sel", x === el));
+    });
+  }
+  $("spaceTimeWrap").style.display = +$("height").value === 1 ? "" : "none";
+  S.ruleInfo = rule;
+}
+
+function setInitial(cells) {
+  S.initCells = cells;
+  S.states = [{ gen: 0, cells }];
+  S.analysis = null; S.idx = 0; S.dirty = true;
+  computeNumRange();
+  updateTimeline(); renderAll();
+}
+
+async function validate(quiet = false) {
+  const el = $("validation");
+  try {
+    const automaton = readAutomaton();
+    const d = await api("/api/validate", { automaton });
+    applyDefinition(d.definition, d.rule);
+    const n = d.definition.value_mode === "numeric" ? "valori numerice" : `${d.definition.cell_types.length} stări`;
+    if (!quiet) showMsg(el, `✓ Descriere validă: ${n}, ${d.rule.rules} reguli, actualizare ${d.rule.update === "sequential" ? "secvențială (agenți)" : "sincronă"}${d.rule.deterministic ? "" : ", stocastic"}.`, "ok");
+    else hideMsg(el);
+    renderAll();
+    return automaton;
+  } catch (e) { showMsg(el, e.message, "err"); status("Descriere invalidă", "err"); throw e; }
+}
+
+async function regenerateInitial(mode) {
+  try {
+    const automaton = readAutomaton();
+    const p = readParams();
+    const base = mode === "config" ? S.configCells : S.initCells;
+    const d = await api("/api/init", { automaton, width: p.width, height: p.height,
+      mode: mode === "config" ? "fit" : mode, base, seed: p.random_seed,
+      seed_value: isNumeric() ? (+$("paintValue").value || 100) : undefined });
+    $("spaceTimeWrap").style.display = p.height === 1 ? "" : "none";
+    setInitial(d.init_cells);
+  } catch (e) { status(e.message, "err"); }
+}
+
+// ---------------------------------------------------------------- simulare
+async function run() {
+  stop();
+  const btn = $("runBtn");
+  try {
+    const automaton = await validate(true);
+    btn.disabled = true; btn.textContent = "Se simulează…"; status("Se simulează…");
+    const p = readParams();
+    if (!S.initCells || S.initCells.length !== p.height || S.initCells[0].length !== p.width) {
+      await regenerateInitial("fit");
+    }
+    const d = await api("/api/simulate", { automaton, params: p, init_cells: S.initCells });
+    S.states = d.states; S.analysis = d.analysis; S.idx = 0; S.dirty = false;
+    applyDefinition(d.definition, d.rule);
+    computeNumRange();
+    updateTimeline(); renderAll();
+    const last = d.states[d.states.length - 1].gen;
+    status(`Simulare gata: ${last} generații în ${d.elapsed_ms} ms`, "ok");
+    play();
+  } catch (e) {
+    status(e.message, "err");
+    if (!$("validation").classList.contains("show")) showMsg($("validation"), e.message, "err");
+  } finally { btn.disabled = false; btn.textContent = "▶ Rulează simularea"; }
+}
+
+function computeNumRange() { /* culorile se scalează pe fiecare generație: vezi frameRange() */ }
+function frameRange(rows) {
+  let lo = Infinity, hi = -Infinity;
+  for (const row of rows) for (const v of row) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  if (!isFinite(lo)) { lo = 0; hi = 1; }
+  lo = Math.min(lo, 0);
+  if (hi === lo) hi = lo + 1;
+  return [lo, hi];
+}
+
+// ---------------------------------------------------------------- redare
+function play() {
+  if (S.states.length < 2) return;
+  if (S.idx >= S.states.length - 1) S.idx = 0;
+  stop();
+  $("playBtn").textContent = "⏸";
+  S.playing = setInterval(() => {
+    if (S.idx >= S.states.length - 1) { stop(); return; }
+    goTo(S.idx + 1);
+  }, +$("speed").value);
+}
+function stop() { if (S.playing) clearInterval(S.playing); S.playing = null; $("playBtn").textContent = "▶"; }
+function goTo(i) {
+  S.idx = Math.max(0, Math.min(S.states.length - 1, i));
+  $("slider").value = S.idx;
+  renderAll();
+}
+function updateTimeline() {
+  $("slider").max = Math.max(0, S.states.length - 1);
+  $("slider").value = S.idx;
+}
+
+function renderAll() { drawGrid(); renderAnalysis(); }
+
+// ---------------------------------------------------------------- harta
+const canvas = $("grid"), ctx = canvas.getContext("2d");
+let layout = { cs: 10, rows: 0, cols: 0 };
+
+function currentCells() { return (S.states[S.idx] || {}).cells || S.initCells || [[0]]; }
+
+function drawGrid() {
+  if (!S.definition) return;
+  const cur = S.states[S.idx] || { gen: 0 };
+  const spaceTime = +$("height").value === 1 && $("spaceTime").checked && currentCells().length === 1;
+  const rowsData = spaceTime ? S.states.slice(0, S.idx + 1).map((s) => s.cells[0]) : currentCells();
+  const cols = rowsData[0].length;
+  const rows = spaceTime ? Math.max(rowsData.length, Math.min(S.states.length, 60)) : rowsData.length;
+
+  const stage = $("stage");
+  const availW = stage.clientWidth - 32, availH = stage.clientHeight - 32;
+  const cs = Math.max(2, Math.min(44, Math.floor(Math.min(availW / cols, availH / rows))));
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = cols * cs * dpr; canvas.height = rows * cs * dpr;
+  canvas.style.width = cols * cs + "px"; canvas.style.height = rows * cs + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  layout = { cs, rows, cols, spaceTime };
+
+  ctx.fillStyle = "#0e1016"; ctx.fillRect(0, 0, cols * cs, rows * cs);
+  const numeric = isNumeric();
+  const types = S.definition.cell_types;
+  const [lo, hi] = numeric ? frameRange(rowsData) : [0, 1];
+  for (let r = 0; r < rowsData.length; r++) {
+    const row = rowsData[r];
+    for (let c = 0; c < cols; c++) {
+      const v = row[c];
+      ctx.fillStyle = numeric ? rampColor((v - lo) / (hi - lo)) : (types[v] ? types[v].color : "#ff00ff");
+      ctx.fillRect(c * cs, r * cs, cs, cs);
+    }
+  }
+  if (numeric && cs >= 22) {
+    ctx.font = `${Math.min(13, cs / 2.6)}px ui-monospace, Menlo, monospace`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (let r = 0; r < rowsData.length; r++) for (let c = 0; c < cols; c++) {
+      const v = rowsData[r][c], t = (v - lo) / (hi - lo);
+      ctx.fillStyle = t > 0.6 ? "#000" : "#fff";
+      ctx.fillText(fmtNum(v), c * cs + cs / 2, r * cs + cs / 2 + 0.5);
+    }
+  }
+  if ($("gridLines").checked && cs >= 7) {
+    ctx.strokeStyle = "rgba(255,255,255,0.07)"; ctx.lineWidth = 1; ctx.beginPath();
+    for (let c = 0; c <= cols; c++) { ctx.moveTo(c * cs + 0.5, 0); ctx.lineTo(c * cs + 0.5, rows * cs); }
+    for (let r = 0; r <= rows; r++) { ctx.moveTo(0, r * cs + 0.5); ctx.lineTo(cols * cs, r * cs + 0.5); }
+    ctx.stroke();
+  }
+
+  const total = S.states.length ? S.states[S.states.length - 1].gen : 0;
+  $("genLabel").innerHTML = `Generația <b>${cur.gen}</b> / ${total}`;
+  const banner = $("banner");
+  if (S.dirty && S.analysis === null) {
+    banner.textContent = "Stare inițială — desenează pe hartă, apoi apasă „Rulează simularea”";
+    banner.style.display = "block";
+  } else if (!$("storeInter").checked && S.states.length <= 2 && S.analysis) {
+    banner.textContent = "Generațiile intermediare nu au fost păstrate — se afișează doar prima și ultima";
+    banner.style.display = "block";
+  } else banner.style.display = "none";
+}
+
+// desenare cu mouse-ul
+let painting = false;
+function cellAt(ev) {
+  const rect = canvas.getBoundingClientRect();
+  const c = Math.floor((ev.clientX - rect.left) / layout.cs), r = Math.floor((ev.clientY - rect.top) / layout.cs);
+  if (c < 0 || c >= layout.cols || r < 0 || r >= layout.rows) return null;
+  return [r, c];
+}
+function paintAt(ev) {
+  const pos = cellAt(ev); if (!pos) return;
+  let [r, c] = pos;
+  if (layout.spaceTime) { if (r !== 0) return; }
+  if (S.idx !== 0 || !S.initCells || r >= S.initCells.length) return;
+  const val = isNumeric() ? (+$("paintValue").value || 0) : S.paint;
+  if (S.initCells[r][c] === val) return;
+  if (!S.dirty || S.analysis) { // modificarea stării inițiale invalidează simularea
+    S.initCells = S.initCells.map((row) => row.slice());
+    S.states = [{ gen: 0, cells: S.initCells }]; S.analysis = null; S.dirty = true; updateTimeline();
+  }
+  S.initCells[r][c] = val;
+  computeNumRange(); renderAll();
+}
+canvas.addEventListener("mousedown", (ev) => {
+  if (S.idx !== 0) { status("Desenarea se face doar pe generația 0 (apasă ⏮).", ""); return; }
+  stop(); painting = true; paintAt(ev);
+});
+window.addEventListener("mouseup", () => painting = false);
+canvas.addEventListener("mousemove", (ev) => {
+  if (painting) paintAt(ev);
+  const pos = cellAt(ev);
+  if (!pos || !S.definition) { $("hover").textContent = ""; return; }
+  const [r, c] = pos;
+  let v, gen;
+  if (layout.spaceTime) { const s = S.states[r]; if (!s) { $("hover").textContent = ""; return; } v = s.cells[0][c]; gen = s.gen; }
+  else { v = currentCells()[r][c]; gen = (S.states[S.idx] || { gen: 0 }).gen; }
+  $("hover").textContent = layout.spaceTime ? `gen ${gen}, col ${c}: ${stateName(v)}` : `(${r}, ${c}): ${stateName(v)}`;
+});
+canvas.addEventListener("mouseleave", () => $("hover").textContent = "");
+
+// ---------------------------------------------------------------- analiză
+function renderAnalysis() {
+  const sum = $("summary"), note = $("summaryNote");
+  const A = S.analysis;
+  if (!A) {
+    sum.innerHTML = `<dt>Nicio simulare rulată încă</dt><dd></dd>`;
+    note.textContent = "Apasă „Rulează simularea” ca să afli dacă sistemul se stabilizează sau intră într-un ciclu.";
+  } else {
+    const gens = A.generations, last = gens[gens.length - 1];
+    const stable = A.stable_at !== null ? `da, de la gen. ${A.stable_at}` : "nu (în " + last + " gen.)";
+    let cycle = "nu a fost detectat";
+    if (A.cycle) cycle = A.cycle.period === 1 ? `punct fix (gen. ${A.cycle.start})` : `perioada ${A.cycle.period}, de la gen. ${A.cycle.start}`;
+    sum.innerHTML = `
+      <dt>Generații simulate</dt><dd>${last}</dd>
+      <dt>Stare stabilă</dt><dd style="color:${A.stable_at !== null ? "var(--ok)" : "var(--text)"}">${stable}</dd>
+      <dt>Ciclu</dt><dd style="color:${A.cycle ? "var(--warn)" : "var(--text)"}">${cycle}</dd>`;
+    const notes = [];
+    if (A.stable_at !== null) notes.push("Simularea s-a oprit automat când harta a încetat să se schimbe.");
+    if (!A.deterministic) notes.push("Automat stocastic: stabilitatea / ciclul sunt doar indicative (următoarele generații pot diferi).");
+    if (A.generations.length > 0 && S.states.length < A.generations.length) notes.push("Analiza folosește toate generațiile, chiar dacă nu au fost păstrate.");
+    note.textContent = notes.join(" ");
+  }
+  renderCounts();
+}
+
+function countsNow() {
+  const cells = currentCells();
+  if (isNumeric()) {
+    let total = 0, max = -Infinity;
+    for (const row of cells) for (const v of row) { total += v; if (v > max) max = v; }
+    return { series: ["Total", "Maxim"], values: [total, max] };
+  }
+  const types = S.definition.cell_types, cnt = types.map(() => 0);
+  for (const row of cells) for (const v of row) if (cnt[v] !== undefined) cnt[v]++;
+  return { series: types.map((t) => t.name), values: cnt };
+}
+
+function seriesColor(i) {
+  if (isNumeric()) return ["#f5b942", "#ff6b6b"][i];
+  return visible(S.definition.cell_types[i].color);
+}
+
+function renderCounts() {
+  if (!S.definition) return;
+  const gen = (S.states[S.idx] || { gen: 0 }).gen;
+  $("countsTitle").textContent = (isNumeric() ? "Valori" : "Celule pe tip") + ` — generația ${gen}`;
+  const now = countsNow();
+  const totalCells = currentCells().length * currentCells()[0].length;
+  const maxV = isNumeric() ? Math.max(...now.values.map(Math.abs), 1) : totalCells;
+  $("bars").innerHTML = now.series.map((name, i) => {
+    const v = now.values[i], col = seriesColor(i);
+    return `<div class="bar"><i style="background:${col}"></i><span class="name">${name}</span>
+      <span class="val">${fmtNum(v)}</span>
+      <div class="track"><div class="fill" style="width:${Math.max(0, v / maxV * 100)}%;background:${col}"></div></div></div>`;
+  }).join("");
+  drawChart();
+}
+
+function drawChart() {
+  const cv = $("chart"), c2 = cv.getContext("2d");
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = window.devicePixelRatio || 1;
+  cv.width = W * dpr; cv.height = H * dpr; c2.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c2.clearRect(0, 0, W, H);
+  const A = S.analysis;
+  if (!A || A.generations.length < 2) {
+    c2.fillStyle = "#8d94a8"; c2.font = "11.5px sans-serif"; c2.textAlign = "center";
+    c2.fillText("Evoluția în timp apare după simulare", W / 2, H / 2); return;
+  }
+  const gens = A.generations, vals = A.counts.values, k = A.counts.series.length;
+  const pad = { l: 30, r: 6, t: 6, b: 16 };
+  let hi = -Infinity, lo = Infinity;
+  for (const row of vals) for (const v of row) { if (v > hi) hi = v; if (v < lo) lo = v; }
+  lo = Math.min(0, lo); if (hi === lo) hi = lo + 1;
+  const x = (g) => pad.l + (g - gens[0]) / Math.max(1, gens[gens.length - 1] - gens[0]) * (W - pad.l - pad.r);
+  const y = (v) => H - pad.b - (v - lo) / (hi - lo) * (H - pad.t - pad.b);
+  c2.strokeStyle = "#2e3446"; c2.lineWidth = 1; c2.beginPath();
+  c2.moveTo(pad.l, pad.t); c2.lineTo(pad.l, H - pad.b); c2.lineTo(W - pad.r, H - pad.b); c2.stroke();
+  c2.fillStyle = "#8d94a8"; c2.font = "10px sans-serif"; c2.textAlign = "right"; c2.textBaseline = "middle";
+  c2.fillText(fmtNum(hi), pad.l - 4, pad.t + 4); c2.fillText(fmtNum(lo), pad.l - 4, H - pad.b);
+  c2.textAlign = "center"; c2.textBaseline = "top";
+  c2.fillText(gens[0], pad.l, H - pad.b + 3); c2.fillText(gens[gens.length - 1], W - pad.r - 8, H - pad.b + 3);
+  for (let s = 0; s < k; s++) {
+    c2.strokeStyle = seriesColor(s); c2.lineWidth = 1.6; c2.beginPath();
+    gens.forEach((g, i) => { const px = x(g), py = y(vals[i][s]); i ? c2.lineTo(px, py) : c2.moveTo(px, py); });
+    c2.stroke();
+  }
+  const curGen = (S.states[S.idx] || { gen: 0 }).gen;
+  c2.strokeStyle = "rgba(255,255,255,0.5)"; c2.setLineDash([3, 3]); c2.beginPath();
+  c2.moveTo(x(curGen), pad.t); c2.lineTo(x(curGen), H - pad.b); c2.stroke(); c2.setLineDash([]);
+}
+
+// ---------------------------------------------------------------- căutare configurație
+function parsePattern(text) {
+  const lines = text.split("\n").map((l) => l.replace(/\s+$/, "")).filter((l) => l.length);
+  if (!lines.length) throw new Error("Scrie un model.");
+  if (isNumeric()) return lines.map((l) => l.trim().split(/\s+/).map((t) => t === "?" ? null : +t));
+  const bySym = Object.fromEntries(S.definition.cell_types.map((t) => [t.symbol, t.id]));
+  return lines.map((l, r) => [...l].map((ch, c) => {
+    if (ch === "?") return null;
+    if (!(ch in bySym)) throw new Error(`Simbolul „${ch}” (rândul ${r + 1}) nu e o stare a automatului.`);
+    return bySym[ch];
+  }));
+}
+function matchesAt(cells, pat, r0, c0) {
+  for (let r = 0; r < pat.length; r++) for (let c = 0; c < pat[r].length; c++) {
+    const want = pat[r][c]; if (want === null) continue;
+    if (cells[r0 + r][c0 + c] !== want) return false;
+  }
+  return true;
+}
+function searchPattern() {
+  const out = $("patternResult");
+  try {
+    if (!S.analysis) throw new Error("Rulează mai întâi o simulare.");
+    const pat = parsePattern($("pattern").value);
+    const ph = pat.length, pw = Math.max(...pat.map((r) => r.length));
+    const found = [];
+    for (let i = 0; i < S.states.length; i++) {
+      const cells = S.states[i].cells, H = cells.length, W = cells[0].length;
+      let hit = false;
+      for (let r = 0; r + ph <= H && !hit; r++) for (let c = 0; c + pw <= W && !hit; c++) hit = matchesAt(cells, pat, r, c);
+      if (hit) found.push(i);
+    }
+    if (!found.length) { out.innerHTML = `<span style="color:var(--muted)">Configurația <b>nu apare</b> în nicio generație${S.states.length < S.analysis.generations.length ? " păstrată" : ""}.</span>`; return; }
+    out.innerHTML = `<span style="color:var(--ok)">Apare în ${found.length} generații</span> (prima: ${S.states[found[0]].gen}):
+      <div class="gens">${found.slice(0, 60).map((i) => `<a data-i="${i}">${S.states[i].gen}</a>`).join("")}${found.length > 60 ? " …" : ""}</div>`;
+    out.querySelectorAll("a").forEach((a) => a.onclick = () => { stop(); goTo(+a.dataset.i); });
+  } catch (e) { out.innerHTML = `<span style="color:var(--err)">${e.message}</span>`; }
+}
+function patternFromCurrent() {
+  const cells = currentCells();
+  $("pattern").value = isNumeric()
+    ? cells.map((r) => r.map(fmtNum).join(" ")).join("\n")
+    : cells.map((r) => r.map((v) => (S.definition.cell_types[v] || { symbol: "?" }).symbol).join("")).join("\n");
+}
+
+// ---------------------------------------------------------------- experimente
+async function refreshExperiments() {
+  try {
+    const { experiments } = await api("/api/experiments");
+    $("expList").innerHTML = experiments.length ? experiments.map((f) =>
+      `<div><span title="${f}">${f}</span><button data-f="${f}">Deschide</button></div>`).join("")
+      : `<div><span>Niciun experiment salvat încă.</span></div>`;
+    $("expList").querySelectorAll("button").forEach((b) => b.onclick = () => openExperiment(b.dataset.f));
+  } catch (e) { /* ignorăm */ }
+}
+async function saveExperiment() {
+  try {
+    const automaton = await validate(true);
+    const d = await api("/api/save", { automaton, params: readParams(), init_cells: S.initCells, name: $("expName").value });
+    status(`Salvat în ${d.path}`, "ok");
+    await refreshExperiments();
+  } catch (e) { status(e.message, "err"); }
+}
+async function openExperiment(file) {
+  stop();
+  try {
+    const d = await api("/api/experiment?file=" + encodeURIComponent(file));
+    if (d.automaton) $("editor").value = pretty(d.automaton);
+    $("presetDesc").textContent = "Experiment încărcat: " + file;
+    setParams(d.params);
+    applyDefinition(d.definition, null);
+    S.states = d.states; S.analysis = d.analysis; S.initCells = d.states[0].cells; S.configCells = S.initCells;
+    S.idx = 0; S.dirty = false; computeNumRange(); updateTimeline(); renderAll();
+    status(`Experiment încărcat: ${file}`, "ok");
+  } catch (e) { status(e.message, "err"); }
+}
+
+// ---------------------------------------------------------------- evenimente
+$("loadPreset").onclick = () => loadPreset($("preset").value).catch((e) => status(e.message, "err"));
+$("preset").onchange = () => { const p = $("preset")._data[$("preset").value]; $("presetDesc").textContent = p ? p.description : ""; };
+$("validateBtn").onclick = () => validate().catch(() => {});
+$("formatBtn").onclick = () => { try { $("editor").value = pretty(readAutomaton()); hideMsg($("validation")); } catch (e) { showMsg($("validation"), e.message, "err"); } };
+$("editor").addEventListener("input", () => { S.dirty = true; });
+$("editor").addEventListener("keydown", (e) => {
+  if (e.key === "Tab") { e.preventDefault(); const t = e.target, s = t.selectionStart;
+    t.setRangeText("  ", s, t.selectionEnd, "end"); }
+  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); run(); }
+});
+$("applyInit").onclick = () => regenerateInitial($("initMode").value);
+["width", "height"].forEach((id) => $(id).addEventListener("change", () => regenerateInitial("fit")));
+$("runBtn").onclick = run;
+$("playBtn").onclick = () => S.playing ? stop() : play();
+$("firstBtn").onclick = () => { stop(); goTo(0); };
+$("lastBtn").onclick = () => { stop(); goTo(S.states.length - 1); };
+$("prevBtn").onclick = () => { stop(); goTo(S.idx - 1); };
+$("nextBtn").onclick = () => { stop(); goTo(S.idx + 1); };
+$("slider").oninput = () => { stop(); goTo(+$("slider").value); };
+$("speed").onchange = () => { if (S.playing) play(); };
+$("spaceTime").onchange = drawGrid;
+$("gridLines").onchange = drawGrid;
+$("patternBtn").onclick = searchPattern;
+$("patternFromSel").onclick = patternFromCurrent;
+$("saveBtn").onclick = saveExperiment;
+window.addEventListener("resize", renderAll);
+document.addEventListener("keydown", (e) => {
+  if (["TEXTAREA", "INPUT", "SELECT"].includes(document.activeElement.tagName)) return;
+  if (e.key === " ") { e.preventDefault(); S.playing ? stop() : play(); }
+  else if (e.key === "ArrowRight") { stop(); goTo(S.idx + 1); }
+  else if (e.key === "ArrowLeft") { stop(); goTo(S.idx - 1); }
+  else if (e.key === "Home") { stop(); goTo(0); }
+  else if (e.key === "End") { stop(); goTo(S.states.length - 1); }
+});
+
+loadPresets().catch((e) => status("Nu pot contacta serverul: " + e.message, "err"));
+</script>
+</body>
+</html>
