@@ -23,6 +23,7 @@ from urllib.parse import parse_qs, urlparse
 from cellab.core.id_generator import IDGenerator
 from cellab.core.models import AutomatonDefinition, ExperimentParams
 from cellab.engine.simulation_engine import SimulationEngine
+from cellab.gui import nn_bridge
 from cellab.presets.config_loader import build_rule, parse_ascii_grid
 from cellab.rules.general_rule import GeneralRule
 from cellab.storage.state_storage import StateStorage
@@ -391,17 +392,126 @@ def api_experiment(q, _b) -> dict:
     }
 
 
+def api_nn_models(_q, _b) -> dict:
+    return nn_bridge.list_nn_games()
+
+
+def api_nn_simulate(_q, body) -> dict:
+    IDGenerator.reset_all()
+    auto = body.get("automaton")
+    defn = build_definition(auto)
+    rule = build_validated_rule(auto, defn)
+    params = build_params(body.get("params") or {}, defn.name)
+    cells = check_cells(body.get("init_cells"), defn, params.width, params.height)
+
+    game_key = body.get("game") or nn_bridge.match_game(auto, body.get("preset_file"))
+    if not game_key:
+        raise ApiError(
+            "Nu există o rețea neuronală antrenată pentru acest automat. "
+            "Automate suportate: Forest Fire, Brian's Brain, Langton's Ant."
+        )
+    if defn.value_mode != "discrete":
+        raise ApiError("Rețelele neuronale funcționează doar pentru automate discrete.")
+
+    try:
+        info = nn_bridge.nn_games.game_info(game_key)
+    except ValueError as exc:
+        raise ApiError(str(exc)) from None
+
+    if len(defn.cell_types) != info["num_states"]:
+        raise ApiError(
+            f"Rețeaua pentru {defn.name} așteaptă {info['num_states']} stări, "
+            f"dar descrierea curentă are {len(defn.cell_types)}."
+        )
+
+    model_kind = str(body.get("model", "cnn")).lower()
+    compare = bool(body.get("compare", True))
+
+    warnings = []
+    if params.boundary_type != info["boundary"]:
+        warnings.append(
+            f"Rețeaua a fost antrenată cu margini {info['boundary']}, dar simularea folosește {params.boundary_type} "
+            f"(celulele de pe margine pot diferi)."
+        )
+    try:
+        with open(nn_bridge.nn_games.path(info["config"]), encoding="utf-8") as fh:
+            canonical_rule = json.load(fh)["automaton"]["rule"]
+        if auto.get("rule") != canonical_rule:
+            warnings.append(
+                "Regula din editor diferă de configurația pe care a fost antrenată rețeaua; "
+                "rețeaua prezice regula originală."
+            )
+    except (OSError, ValueError, KeyError):
+        pass
+
+    engine = None
+    if compare:
+        engine = SimulationEngine(defn, params, rule)
+        engine.initialize_world(custom_cells=[row[:] for row in cells])
+
+    try:
+        out = nn_bridge.run_nn_rollout(
+            game_key=game_key,
+            model_kind=model_kind,
+            init_cells=cells,
+            num_generations=params.num_generations,
+            engine=engine,
+        )
+    except (ValueError, RuntimeError) as exc:
+        raise ApiError(str(exc)) from None
+
+    nn_states = out["nn_states"]
+    alg_states = out["alg_states"]
+    per_step = out["per_step"]
+    cell_confs = out["cell_confs"]
+
+    analysis = analyze([s["cells"] for s in nn_states], [s["gen"] for s in nn_states], defn)
+    analysis["deterministic"] = True
+    analysis["reached_stable"] = out["nn_reached_stable"]
+
+    alg_analysis = None
+    if alg_states is not None:
+        alg_analysis = analyze([s["cells"] for s in alg_states], [s["gen"] for s in alg_states], defn)
+        alg_analysis["deterministic"] = is_deterministic(rule)
+        alg_analysis["reached_stable"] = engine.is_stable
+
+    if params.store_intermediate or len(nn_states) <= 2:
+        shown_idx = list(range(len(nn_states)))
+    else:
+        shown_idx = [0, len(nn_states) - 1]
+
+    nn_payload = dict(out["summary"])
+    nn_payload["per_step"] = [per_step[i] for i in shown_idx]
+    nn_payload["cell_conf"] = [cell_confs[i] for i in shown_idx]
+    nn_payload["warnings"] = warnings
+
+    return {
+        "definition": describe(defn),
+        "rule": describe_rule(rule),
+        "mode": "nn",
+        "states": [nn_states[i] for i in shown_idx],
+        "alg_states": [alg_states[i] for i in shown_idx] if alg_states is not None else None,
+        "analysis": analysis,
+        "alg_analysis": alg_analysis,
+        "nn": nn_payload,
+        "elapsed_ms": out["elapsed_ms"],
+        "alg_elapsed_ms": out["alg_elapsed_ms"],
+    }
+
+
 GET_ROUTES = {
     "/api/presets": api_presets,
     "/api/preset": api_preset,
     "/api/experiments": api_experiments,
     "/api/experiment": api_experiment,
+    "/api/nn/models": api_nn_models,
 }
 POST_ROUTES = {
     "/api/validate": api_validate,
     "/api/init": api_init,
     "/api/simulate": api_simulate,
     "/api/save": api_save,
+    "/api/nn/simulate": api_nn_simulate,
 }
 
 

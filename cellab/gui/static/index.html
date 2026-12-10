@@ -79,12 +79,31 @@
   #genLabel b { color: var(--text); }
   .toolbar select { width: auto; padding: 4px 6px; }
   .stage { flex: 1; display: grid; place-items: center; overflow: auto; padding: 16px; position: relative; }
-  canvas#grid { image-rendering: pixelated; border-radius: 4px; box-shadow: 0 0 0 1px var(--line); cursor: crosshair; }
+  .canvas-pair { display: flex; gap: 22px; align-items: flex-start; justify-content: center; flex-wrap: nowrap; }
+  .canvas-pair.stacked { flex-direction: column; align-items: center; gap: 14px; }
+  .canvas-pair.has-bar { margin-top: 34px; }
+  .canvas-box { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .canvas-title { font-size: 11.5px; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 6px;
+    text-transform: uppercase; letter-spacing: .5px; }
+  .canvas-title .tag { font-size: 10px; padding: 1px 6px; border-radius: 4px; background: var(--panel2);
+    border: 1px solid var(--line); color: var(--text); text-transform: none; letter-spacing: 0; font-weight: 500; }
+  .canvas-title .tag.nn { border-color: rgba(91,140,255,.5); color: var(--accent); background: rgba(91,140,255,.12); }
+  canvas#grid, canvas#gridAlg { image-rendering: pixelated; border-radius: 4px; box-shadow: 0 0 0 1px var(--line); }
+  canvas#grid { cursor: crosshair; }
+  canvas#gridAlg { cursor: default; }
   #hover { position: absolute; left: 12px; bottom: 10px; font-size: 12px; color: var(--muted);
     font-family: var(--mono); background: rgba(18,21,28,.85); padding: 3px 8px; border-radius: 5px; }
   #banner { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); font-size: 12px;
     background: rgba(245,185,66,.12); color: var(--warn); border: 1px solid rgba(245,185,66,.35);
-    padding: 4px 10px; border-radius: 6px; display: none; }
+    padding: 4px 10px; border-radius: 6px; display: none; z-index: 2; max-width: calc(100% - 24px); text-align: center; }
+  #compareBar { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); font-size: 12px;
+    padding: 4px 10px; border-radius: 6px; display: none; z-index: 2; max-width: calc(100% - 24px); text-align: center; }
+  #compareBar.ok { background: rgba(62,207,142,.13); color: var(--ok); border: 1px solid rgba(62,207,142,.38); }
+  #compareBar.diff { background: rgba(255,107,107,.13); color: var(--err); border: 1px solid rgba(255,107,107,.4); }
+  #compareBar.info { background: rgba(91,140,255,.13); color: var(--accent); border: 1px solid rgba(91,140,255,.38); }
+  .msg.warn { background: rgba(245,185,66,.1); color: var(--warn); border: 1px solid rgba(245,185,66,.35); }
+  .nn-chip { padding: 3px 8px; font-size: 11.5px; }
+  .kv dd a { color: var(--accent); cursor: pointer; text-decoration: underline; }
 
   /* analiză */
   .kv { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; font-size: 12.5px; }
@@ -178,6 +197,29 @@
     </section>
 
     <section>
+      <h2><span class="num">4</span> Motor / Rețea neuronală</h2>
+      <div class="row">
+        <div>
+          <label>Mod de simulare</label>
+          <select id="simEngine">
+            <option value="algorithm">Algoritm (reguli exacte)</option>
+            <option value="cnn">Rețea neuronală — CNN</option>
+            <option value="mlp">Rețea neuronală — MLP (8×8)</option>
+          </select>
+        </div>
+      </div>
+      <div class="desc" id="nnMeta" style="margin:4px 0 6px"></div>
+      <div id="nnOpts" style="display:none">
+        <label class="check"><input type="checkbox" id="nnCompare" checked> Compară cu algoritmul real (side-by-side)</label>
+        <div class="btns" id="nnActions" style="margin-top:8px; display:none">
+          <button id="nnFit8Btn" title="Setează harta 8×8 și marginile pe care a fost antrenată rețeaua">Adaptează la 8×8 (NN)</button>
+        </div>
+      </div>
+      <div class="btns" id="nnQuickGames" style="margin-top:6px; display:none"></div>
+      <div class="msg" id="nnWarn"></div>
+    </section>
+
+    <section>
       <button class="primary" id="runBtn">▶ Rulează simularea</button>
     </section>
   </aside>
@@ -199,16 +241,33 @@
       <label class="check" style="margin:0" id="spaceTimeWrap" title="Automatele 1D: generațiile una sub alta">
         <input type="checkbox" id="spaceTime" checked> spațiu-timp</label>
       <label class="check" style="margin:0"><input type="checkbox" id="gridLines" checked> linii</label>
+      <label class="check" style="margin:0; display:none" id="showConfWrap" title="Afișează încrederea softmax (%) pe celule">
+        <input type="checkbox" id="showConf"> încredere</label>
     </div>
     <div class="stage" id="stage">
       <div id="banner"></div>
-      <canvas id="grid"></canvas>
+      <div id="compareBar"></div>
+      <div class="canvas-pair" id="canvasPair">
+        <div class="canvas-box" id="algBox" style="display:none">
+          <div class="canvas-title">Algoritm <span class="tag">reguli reale</span></div>
+          <canvas id="gridAlg"></canvas>
+        </div>
+        <div class="canvas-box" id="mainBox">
+          <div class="canvas-title" id="mainTitle" style="display:none">Rețea neuronală <span class="tag nn" id="mainTag">CNN</span></div>
+          <canvas id="grid"></canvas>
+        </div>
+      </div>
       <div id="hover"></div>
     </div>
   </main>
 
   <!-- ===================== DREAPTA: analiză ===================== -->
   <div class="right">
+    <section id="nnSection" style="display:none">
+      <h2>Rețea neuronală — evaluare</h2>
+      <dl class="kv" id="nnSummary"></dl>
+      <div class="note" id="nnSummaryNote"></div>
+    </section>
     <section>
       <h2>Analiza simulării</h2>
       <dl class="kv" id="summary"><dt>Rulează o simulare</dt><dd></dd></dl>
@@ -249,8 +308,14 @@ const S = {
   definition: null,     // {name, value_mode, cell_types:[{id,name,symbol,color}]}
   configCells: null,    // matricea din fișierul de configurație
   initCells: null,      // starea inițială curentă (editabilă)
-  states: [],           // [{gen, cells}] rezultate
+  states: [],           // [{gen, cells}] rezultate (algoritm sau NN)
+  algStates: null,      // [{gen, cells}] algoritm real (în modul comparație NN)
   analysis: null,
+  nn: null,             // metadate + metrici ale ultimei rulări NN
+  nnCatalog: null,      // răspunsul /api/nn/models
+  presetFile: null,     // fișierul preset încărcat curent
+  elapsedMs: null,
+  algElapsedMs: null,
   idx: 0,               // indexul generației afișate în S.states
   paint: 1,             // starea folosită la desenare
   playing: null,
@@ -338,9 +403,162 @@ function stateName(v) {
   const ct = S.definition.cell_types[v]; return ct ? `${ct.name} (${ct.symbol})` : "?" + v;
 }
 
+// ---------------------------------------------------------------- rețea neuronală (catalog + UI)
+function normName(s) {
+  return String(s || "").toLowerCase().replace(/'/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+}
+
+function matchNnGame() {
+  if (!S.nnCatalog || !S.nnCatalog.games) return null;
+  const games = S.nnCatalog.games;
+  const candidates = [];
+  if (S.definition && S.definition.name) candidates.push(normName(S.definition.name));
+  if (S.presetFile) candidates.push(normName(S.presetFile.replace(/\.json$/i, "")));
+  for (const c of candidates) {
+    if (games[c]) return games[c];
+    for (const g of Object.values(games)) {
+      if (normName(g.name) === c || normName(g.config_file.replace(/\.json$/i, "")) === c) return g;
+    }
+  }
+  return null;
+}
+
+function updateRunButtonText() {
+  const mode = $("simEngine").value;
+  const cmp = $("nnCompare").checked;
+  const btn = $("runBtn");
+  if (btn.disabled) return;
+  if (mode === "algorithm") btn.textContent = "▶ Rulează simularea";
+  else btn.textContent = cmp ? `▶ Compară Algoritm vs. ${mode.toUpperCase()}` : `▶ Prezice cu rețeaua ${mode.toUpperCase()}`;
+}
+
+function updateNnPanel() {
+  const sel = $("simEngine");
+  const optCnn = sel.querySelector('option[value="cnn"]');
+  const optMlp = sel.querySelector('option[value="mlp"]');
+  const metaEl = $("nnMeta");
+  const optsEl = $("nnOpts");
+  const actEl = $("nnActions");
+  const quickEl = $("nnQuickGames");
+  const warnEl = $("nnWarn");
+  hideMsg(warnEl);
+
+  if (!S.nnCatalog) {
+    optCnn.disabled = true; optMlp.disabled = true;
+    sel.value = "algorithm";
+    metaEl.textContent = "";
+    optsEl.style.display = "none";
+    quickEl.style.display = "none";
+    updateRunButtonText();
+    return;
+  }
+
+  const torchOk = !!S.nnCatalog.torch_available;
+  const game = matchNnGame();
+
+  if (!game) {
+    optCnn.disabled = true; optMlp.disabled = true;
+    sel.value = "algorithm";
+    optsEl.style.display = "none";
+    const supported = Object.values(S.nnCatalog.games || {});
+    metaEl.textContent = supported.length
+      ? "Acest automat nu are rețea antrenată. Automate cu rețea:"
+      : "Nu există rețele neuronale antrenate.";
+    quickEl.style.display = supported.length ? "flex" : "none";
+    quickEl.innerHTML = supported.map((g) =>
+      `<button class="nn-chip" data-file="${g.config_file}" title="Încarcă ${g.name}">${g.name}</button>`
+    ).join("");
+    quickEl.querySelectorAll("button").forEach((b) => {
+      b.onclick = () => {
+        $("preset").value = b.dataset.file;
+        loadPreset(b.dataset.file).catch((e) => status(e.message, "err"));
+      };
+    });
+    updateRunButtonText();
+    return;
+  }
+
+  quickEl.style.display = "none";
+  const cnnInfo = game.models && game.models.cnn;
+  const mlpInfo = game.models && game.models.mlp;
+  const canCnn = torchOk && cnnInfo && cnnInfo.available;
+  const canMlp = torchOk && mlpInfo && mlpInfo.available;
+
+  optCnn.disabled = !canCnn;
+  optMlp.disabled = !canMlp;
+  optCnn.textContent = cnnInfo && cnnInfo.test_grid_acc != null
+    ? `Rețea neuronală — CNN (test ${cnnInfo.test_grid_acc}%)`
+    : "Rețea neuronală — CNN";
+  optMlp.textContent = mlpInfo && mlpInfo.test_grid_acc != null
+    ? `Rețea neuronală — MLP (${mlpInfo.width}×${mlpInfo.height}, test ${mlpInfo.test_grid_acc}%)`
+    : "Rețea neuronală — MLP (8×8)";
+
+  if ((sel.value === "cnn" && !canCnn) || (sel.value === "mlp" && !canMlp)) {
+    sel.value = "algorithm";
+  }
+
+  if (!torchOk) {
+    optsEl.style.display = "none";
+    metaEl.textContent = `Rețele salvate găsite pentru ${game.name} (CNN & MLP).`;
+    showMsg(
+      warnEl,
+      "PyTorch nu este instalat în mediul Python curent. Pornește aplicația cu `.venv\\Scripts\\python.exe gui_app.py`.",
+      "warn"
+    );
+    updateRunButtonText();
+    return;
+  }
+
+  const mode = sel.value;
+  optsEl.style.display = mode === "algorithm" ? "none" : "block";
+  const w = +$("width").value, h = +$("height").value, bnd = $("boundary").value;
+
+  if (mode === "algorithm") {
+    metaEl.textContent = `Rețele disponibile pentru ${game.name}: CNN (orice dimensiune) și MLP (8×8). Alege una din listă ca să o rulezi.`;
+  } else {
+    const m = game.models[mode];
+    const accTxt = m.test_grid_acc != null ? ` • test ${m.test_grid_acc}% grile` : "";
+    const sizeTxt = m.flexible_size ? "orice dimensiune" : `exact ${m.width}×${m.height}`;
+    metaEl.textContent = `${game.name} • ${mode.toUpperCase()} (${sizeTxt}, margini ${game.boundary}${accTxt})`;
+
+    const needResize = w !== m.width || h !== m.height;
+    const needBoundary = bnd !== game.boundary;
+    const showFitBtn = needResize || needBoundary;
+    actEl.style.display = showFitBtn ? "flex" : "none";
+    if (showFitBtn) {
+      $("nnFit8Btn").textContent = `Adaptează ${m.width}×${m.height} • ${game.boundary}`;
+    }
+
+    if (mode === "mlp" && needResize) {
+      showMsg(warnEl, `MLP necesită harta ${m.width}×${m.height} (acum e ${w}×${h}). Apasă „Adaptează” sau alege CNN.`, "warn");
+    } else if (needBoundary) {
+      showMsg(warnEl, `Rețeaua a fost antrenată cu margini ${game.boundary} (acum e ${bnd}). Celulele de pe margine pot diferi.`, "warn");
+    }
+  }
+  updateRunButtonText();
+}
+
+async function fitGridForNn() {
+  const game = matchNnGame();
+  if (!game) return;
+  const mode = $("simEngine").value === "mlp" ? "mlp" : "cnn";
+  const m = (game.models && game.models[mode]) || { width: 8, height: 8 };
+  $("width").value = m.width || 8;
+  $("height").value = m.height || 8;
+  $("boundary").value = game.boundary || "FIXED";
+  await regenerateInitial("fit");
+  updateNnPanel();
+  status(`Hartă adaptată la ${m.width}×${m.height} (${game.boundary}) pentru rețeaua neuronală.`, "ok");
+}
+
 // ---------------------------------------------------------------- încărcare automat
 async function loadPresets() {
-  const { presets } = await api("/api/presets");
+  const [presetsRes, nnRes] = await Promise.all([
+    api("/api/presets"),
+    api("/api/nn/models").catch(() => null),
+  ]);
+  S.nnCatalog = nnRes;
+  const { presets } = presetsRes;
   const sel = $("preset");
   sel.innerHTML = presets.map((p) => `<option value="${p.file}">${p.name}</option>`).join("");
   sel._data = Object.fromEntries(presets.map((p) => [p.file, p]));
@@ -351,6 +569,7 @@ async function loadPresets() {
 async function loadPreset(file) {
   stop();
   const d = await api("/api/preset?file=" + encodeURIComponent(file));
+  S.presetFile = file;
   $("editor").value = pretty(d.automaton);
   $("presetDesc").textContent = d.automaton.description || "";
   setParams(d.params);
@@ -359,6 +578,7 @@ async function loadPreset(file) {
   applyDefinition(d.definition, d.rule);
   setInitial(d.init_cells);
   hideMsg($("validation"));
+  updateNnPanel();
   status(`Automat încărcat: ${d.definition.name}`, "ok");
   await refreshExperiments();
 }
@@ -389,6 +609,7 @@ function applyDefinition(def, rule) {
 function setInitial(cells) {
   S.initCells = cells;
   S.states = [{ gen: 0, cells }];
+  S.algStates = null; S.nn = null;
   S.analysis = null; S.idx = 0; S.dirty = true;
   computeNumRange();
   updateTimeline(); renderAll();
@@ -400,6 +621,7 @@ async function validate(quiet = false) {
     const automaton = readAutomaton();
     const d = await api("/api/validate", { automaton });
     applyDefinition(d.definition, d.rule);
+    updateNnPanel();
     const n = d.definition.value_mode === "numeric" ? "valori numerice" : `${d.definition.cell_types.length} stări`;
     if (!quiet) showMsg(el, `✓ Descriere validă: ${n}, ${d.rule.rules} reguli, actualizare ${d.rule.update === "sequential" ? "secvențială (agenți)" : "sincronă"}${d.rule.deterministic ? "" : ", stocastic"}.`, "ok");
     else hideMsg(el);
@@ -418,6 +640,7 @@ async function regenerateInitial(mode) {
       seed_value: isNumeric() ? (+$("paintValue").value || 100) : undefined });
     $("spaceTimeWrap").style.display = p.height === 1 ? "" : "none";
     setInitial(d.init_cells);
+    updateNnPanel();
   } catch (e) { status(e.message, "err"); }
 }
 
@@ -425,25 +648,57 @@ async function regenerateInitial(mode) {
 async function run() {
   stop();
   const btn = $("runBtn");
+  const engineMode = $("simEngine").value;
   try {
     const automaton = await validate(true);
-    btn.disabled = true; btn.textContent = "Se simulează…"; status("Se simulează…");
+    btn.disabled = true;
+    btn.textContent = engineMode === "algorithm" ? "Se simulează…" : `Se rulează ${engineMode.toUpperCase()}…`;
+    status(engineMode === "algorithm" ? "Se simulează…" : `Se rulează rețeaua ${engineMode.toUpperCase()}…`);
     const p = readParams();
     if (!S.initCells || S.initCells.length !== p.height || S.initCells[0].length !== p.width) {
       await regenerateInitial("fit");
     }
-    const d = await api("/api/simulate", { automaton, params: p, init_cells: S.initCells });
-    S.states = d.states; S.analysis = d.analysis; S.idx = 0; S.dirty = false;
-    applyDefinition(d.definition, d.rule);
-    computeNumRange();
-    updateTimeline(); renderAll();
-    const last = d.states[d.states.length - 1].gen;
-    status(`Simulare gata: ${last} generații în ${d.elapsed_ms} ms`, "ok");
+
+    if (engineMode === "algorithm") {
+      const d = await api("/api/simulate", { automaton, params: p, init_cells: S.initCells });
+      S.states = d.states; S.algStates = null; S.nn = null;
+      S.analysis = d.analysis; S.elapsedMs = d.elapsed_ms; S.algElapsedMs = null;
+      S.idx = 0; S.dirty = false;
+      applyDefinition(d.definition, d.rule);
+      computeNumRange();
+      updateTimeline(); renderAll();
+      const last = d.states[d.states.length - 1].gen;
+      status(`Simulare gata: ${last} generații în ${d.elapsed_ms} ms`, "ok");
+    } else {
+      const game = matchNnGame();
+      const compare = $("nnCompare").checked;
+      const d = await api("/api/nn/simulate", {
+        automaton, params: p, init_cells: S.initCells,
+        game: game ? game.key : undefined, preset_file: S.presetFile,
+        model: engineMode, compare,
+      });
+      S.states = d.states; S.algStates = d.alg_states; S.nn = d.nn;
+      S.analysis = d.analysis; S.elapsedMs = d.elapsed_ms; S.algElapsedMs = d.alg_elapsed_ms;
+      S.idx = 0; S.dirty = false;
+      applyDefinition(d.definition, d.rule);
+      computeNumRange();
+      updateTimeline(); renderAll();
+      const last = d.states[d.states.length - 1].gen;
+      if (d.nn.compare) {
+        const okAll = d.nn.first_diff_gen === null;
+        status(
+          `${engineMode.toUpperCase()} vs Algoritm: ${d.nn.identical_steps}/${d.nn.total_steps} pași identici (${d.elapsed_ms} ms)`,
+          okAll ? "ok" : "err"
+        );
+      } else {
+        status(`Predicție ${engineMode.toUpperCase()} gata: ${last} generații în ${d.elapsed_ms} ms`, "ok");
+      }
+    }
     play();
   } catch (e) {
     status(e.message, "err");
     if (!$("validation").classList.contains("show")) showMsg($("validation"), e.message, "err");
-  } finally { btn.disabled = false; btn.textContent = "▶ Rulează simularea"; }
+  } finally { btn.disabled = false; updateRunButtonText(); }
 }
 
 function computeNumRange() { /* culorile se scalează pe fiecare generație: vezi frameRange() */ }
@@ -482,28 +737,20 @@ function renderAll() { drawGrid(); renderAnalysis(); }
 
 // ---------------------------------------------------------------- harta
 const canvas = $("grid"), ctx = canvas.getContext("2d");
+const algCanvas = $("gridAlg"), algCtx = algCanvas.getContext("2d");
 let layout = { cs: 10, rows: 0, cols: 0 };
 
 function currentCells() { return (S.states[S.idx] || {}).cells || S.initCells || [[0]]; }
+function currentAlgCells() { return (S.algStates && S.algStates[S.idx]) ? S.algStates[S.idx].cells : null; }
+function currentConfGrid() { return (S.nn && S.nn.cell_conf) ? S.nn.cell_conf[S.idx] : null; }
 
-function drawGrid() {
-  if (!S.definition) return;
-  const cur = S.states[S.idx] || { gen: 0 };
-  const spaceTime = +$("height").value === 1 && $("spaceTime").checked && currentCells().length === 1;
-  const rowsData = spaceTime ? S.states.slice(0, S.idx + 1).map((s) => s.cells[0]) : currentCells();
-  const cols = rowsData[0].length;
-  const rows = spaceTime ? Math.max(rowsData.length, Math.min(S.states.length, 60)) : rowsData.length;
-
-  const stage = $("stage");
-  const availW = stage.clientWidth - 32, availH = stage.clientHeight - 32;
-  const cs = Math.max(2, Math.min(44, Math.floor(Math.min(availW / cols, availH / rows))));
+function renderCanvas(cv, c2, rowsData, rows, cols, cs, opts = {}) {
   const dpr = window.devicePixelRatio || 1;
-  canvas.width = cols * cs * dpr; canvas.height = rows * cs * dpr;
-  canvas.style.width = cols * cs + "px"; canvas.style.height = rows * cs + "px";
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  layout = { cs, rows, cols, spaceTime };
+  cv.width = cols * cs * dpr; cv.height = rows * cs * dpr;
+  cv.style.width = cols * cs + "px"; cv.style.height = rows * cs + "px";
+  c2.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  ctx.fillStyle = "#0e1016"; ctx.fillRect(0, 0, cols * cs, rows * cs);
+  c2.fillStyle = "#0e1016"; c2.fillRect(0, 0, cols * cs, rows * cs);
   const numeric = isNumeric();
   const types = S.definition.cell_types;
   const [lo, hi] = numeric ? frameRange(rowsData) : [0, 1];
@@ -511,48 +758,139 @@ function drawGrid() {
     const row = rowsData[r];
     for (let c = 0; c < cols; c++) {
       const v = row[c];
-      ctx.fillStyle = numeric ? rampColor((v - lo) / (hi - lo)) : (types[v] ? types[v].color : "#ff00ff");
-      ctx.fillRect(c * cs, r * cs, cs, cs);
+      c2.fillStyle = numeric ? rampColor((v - lo) / (hi - lo)) : (types[v] ? types[v].color : "#ff00ff");
+      c2.fillRect(c * cs, r * cs, cs, cs);
     }
   }
   if (numeric && cs >= 22) {
-    ctx.font = `${Math.min(13, cs / 2.6)}px ui-monospace, Menlo, monospace`;
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    c2.font = `${Math.min(13, cs / 2.6)}px ui-monospace, Menlo, monospace`;
+    c2.textAlign = "center"; c2.textBaseline = "middle";
     for (let r = 0; r < rowsData.length; r++) for (let c = 0; c < cols; c++) {
       const v = rowsData[r][c], t = (v - lo) / (hi - lo);
-      ctx.fillStyle = t > 0.6 ? "#000" : "#fff";
-      ctx.fillText(fmtNum(v), c * cs + cs / 2, r * cs + cs / 2 + 0.5);
+      c2.fillStyle = t > 0.6 ? "#000" : "#fff";
+      c2.fillText(fmtNum(v), c * cs + cs / 2, r * cs + cs / 2 + 0.5);
+    }
+  }
+  if (!numeric && opts.confGrid && $("showConf").checked && cs >= 24) {
+    c2.font = `${Math.min(11, Math.floor(cs / 3))}px ui-monospace, Menlo, monospace`;
+    c2.textAlign = "center"; c2.textBaseline = "middle";
+    for (let r = 0; r < rowsData.length; r++) for (let c = 0; c < cols; c++) {
+      const conf = opts.confGrid[r] && opts.confGrid[r][c];
+      if (conf == null) continue;
+      const v = rowsData[r][c];
+      const [cr, cg, cb] = hexToRgb(types[v] ? types[v].color : "#000000");
+      const lum = 0.2126 * cr + 0.7152 * cg + 0.0722 * cb;
+      c2.fillStyle = lum > 140 ? "rgba(0,0,0,0.82)" : "rgba(255,255,255,0.88)";
+      c2.fillText(Math.round(conf) + "%", c * cs + cs / 2, r * cs + cs / 2 + 0.5);
     }
   }
   if ($("gridLines").checked && cs >= 7) {
-    ctx.strokeStyle = "rgba(255,255,255,0.07)"; ctx.lineWidth = 1; ctx.beginPath();
-    for (let c = 0; c <= cols; c++) { ctx.moveTo(c * cs + 0.5, 0); ctx.lineTo(c * cs + 0.5, rows * cs); }
-    for (let r = 0; r <= rows; r++) { ctx.moveTo(0, r * cs + 0.5); ctx.lineTo(cols * cs, r * cs + 0.5); }
-    ctx.stroke();
+    c2.strokeStyle = "rgba(255,255,255,0.07)"; c2.lineWidth = 1; c2.beginPath();
+    for (let c = 0; c <= cols; c++) { c2.moveTo(c * cs + 0.5, 0); c2.lineTo(c * cs + 0.5, rows * cs); }
+    for (let r = 0; r <= rows; r++) { c2.moveTo(0, r * cs + 0.5); c2.lineTo(cols * cs, r * cs + 0.5); }
+    c2.stroke();
   }
+  if (opts.diffAgainst) {
+    const lw = Math.max(1.5, Math.min(3, cs * 0.1));
+    c2.strokeStyle = "#ff5c5c"; c2.lineWidth = lw;
+    for (let r = 0; r < rowsData.length; r++) {
+      const other = opts.diffAgainst[r];
+      if (!other) continue;
+      for (let c = 0; c < cols; c++) {
+        if (rowsData[r][c] !== other[c]) {
+          c2.strokeRect(c * cs + lw / 2, r * cs + lw / 2, cs - lw, cs - lw);
+        }
+      }
+    }
+  }
+}
+
+function drawGrid() {
+  if (!S.definition) return;
+  const cur = S.states[S.idx] || { gen: 0 };
+  const compareMode = Boolean(S.nn && S.algStates && S.algStates[S.idx]);
+  const spaceTime = !compareMode && +$("height").value === 1 && $("spaceTime").checked && currentCells().length === 1;
+  const rowsData = spaceTime ? S.states.slice(0, S.idx + 1).map((s) => s.cells[0]) : currentCells();
+  const cols = rowsData[0].length;
+  const rows = spaceTime ? Math.max(rowsData.length, Math.min(S.states.length, 60)) : rowsData.length;
+
+  const hasConf = Boolean(S.nn && S.nn.cell_conf && S.nn.cell_conf.some(Boolean));
+  $("showConfWrap").style.display = hasConf ? "" : "none";
+
+  $("algBox").style.display = compareMode ? "flex" : "none";
+  $("mainTitle").style.display = S.nn ? "flex" : "none";
+  if (S.nn) $("mainTag").textContent = S.nn.model.toUpperCase();
+
+  const stage = $("stage");
+  const stacked = compareMode && stage.clientWidth < 460;
+  $("canvasPair").classList.toggle("stacked", stacked);
+  $("canvasPair").classList.toggle("has-bar", Boolean(S.nn));
+  const availW = compareMode && !stacked ? Math.max(120, Math.floor((stage.clientWidth - 60) / 2)) : Math.max(100, stage.clientWidth - 32);
+  const availH = stacked ? Math.max(100, Math.floor((stage.clientHeight - 140) / 2)) : Math.max(100, stage.clientHeight - (S.nn ? 100 : 32));
+  const cs = Math.max(2, Math.min(44, Math.floor(Math.min(availW / cols, availH / rows))));
+  layout = { cs, rows, cols, spaceTime };
+
+  const algData = compareMode ? currentAlgCells() : null;
+  if (compareMode && algData) {
+    renderCanvas(algCanvas, algCtx, algData, rows, cols, cs);
+  }
+  renderCanvas(canvas, ctx, rowsData, rows, cols, cs, {
+    diffAgainst: algData,
+    confGrid: currentConfGrid(),
+  });
 
   const total = S.states.length ? S.states[S.states.length - 1].gen : 0;
   $("genLabel").innerHTML = `Generația <b>${cur.gen}</b> / ${total}`;
+
   const banner = $("banner");
+  const cmpBar = $("compareBar");
   if (S.dirty && S.analysis === null) {
-    banner.textContent = "Stare inițială — desenează pe hartă, apoi apasă „Rulează simularea”";
+    cmpBar.style.display = "none";
+    banner.textContent = "Stare inițială — desenează pe hartă, apoi apasă butonul de rulare";
     banner.style.display = "block";
-  } else if (!$("storeInter").checked && S.states.length <= 2 && S.analysis) {
-    banner.textContent = "Generațiile intermediare nu au fost păstrate — se afișează doar prima și ultima";
-    banner.style.display = "block";
-  } else banner.style.display = "none";
+  } else if (S.nn) {
+    banner.style.display = "none";
+    const stepInfo = S.nn.per_step && S.nn.per_step[S.idx];
+    if (cur.gen === 0) {
+      cmpBar.className = "info";
+      cmpBar.textContent = `Generația 0 — stare inițială comună (${cols}×${rows})`;
+      cmpBar.style.display = "block";
+    } else if (S.nn.compare && stepInfo) {
+      const totalCells = cols * rows;
+      if (stepInfo.diff_cells === 0) {
+        cmpBar.className = "ok";
+        cmpBar.textContent = `✓ Gen. ${cur.gen}: IDENTIC cu algoritmul (${totalCells}/${totalCells} celule • încredere min. ${stepInfo.min_conf}%)`;
+      } else {
+        cmpBar.className = "diff";
+        cmpBar.textContent = `⚠ Gen. ${cur.gen}: ${stepInfo.diff_cells} celule diferite (${stepInfo.cell_acc}% • încredere min. ${stepInfo.min_conf}%)`;
+      }
+      cmpBar.style.display = "block";
+    } else if (stepInfo) {
+      cmpBar.className = "info";
+      cmpBar.textContent = `Rețea ${S.nn.model.toUpperCase()} • Gen. ${cur.gen} • încredere min. ${stepInfo.min_conf}% (medie ${stepInfo.mean_conf}%)`;
+      cmpBar.style.display = "block";
+    } else {
+      cmpBar.style.display = "none";
+    }
+  } else {
+    cmpBar.style.display = "none";
+    if (!$("storeInter").checked && S.states.length <= 2 && S.analysis) {
+      banner.textContent = "Generațiile intermediare nu au fost păstrate — se afișează doar prima și ultima";
+      banner.style.display = "block";
+    } else banner.style.display = "none";
+  }
 }
 
 // desenare cu mouse-ul
 let painting = false;
-function cellAt(ev) {
-  const rect = canvas.getBoundingClientRect();
+function cellAt(ev, targetCanvas = canvas) {
+  const rect = targetCanvas.getBoundingClientRect();
   const c = Math.floor((ev.clientX - rect.left) / layout.cs), r = Math.floor((ev.clientY - rect.top) / layout.cs);
   if (c < 0 || c >= layout.cols || r < 0 || r >= layout.rows) return null;
   return [r, c];
 }
 function paintAt(ev) {
-  const pos = cellAt(ev); if (!pos) return;
+  const pos = cellAt(ev, canvas); if (!pos) return;
   let [r, c] = pos;
   if (layout.spaceTime) { if (r !== 0) return; }
   if (S.idx !== 0 || !S.initCells || r >= S.initCells.length) return;
@@ -560,10 +898,35 @@ function paintAt(ev) {
   if (S.initCells[r][c] === val) return;
   if (!S.dirty || S.analysis) { // modificarea stării inițiale invalidează simularea
     S.initCells = S.initCells.map((row) => row.slice());
-    S.states = [{ gen: 0, cells: S.initCells }]; S.analysis = null; S.dirty = true; updateTimeline();
+    S.states = [{ gen: 0, cells: S.initCells }]; S.algStates = null; S.nn = null;
+    S.analysis = null; S.dirty = true; updateTimeline();
   }
   S.initCells[r][c] = val;
   computeNumRange(); renderAll();
+}
+function updateHover(ev, targetCanvas) {
+  const pos = cellAt(ev, targetCanvas);
+  if (!pos || !S.definition) { $("hover").textContent = ""; return; }
+  const [r, c] = pos;
+  if (layout.spaceTime) {
+    const s = S.states[r]; if (!s) { $("hover").textContent = ""; return; }
+    $("hover").textContent = `gen ${s.gen}, col ${c}: ${stateName(s.cells[0][c])}`;
+    return;
+  }
+  const v = currentCells()[r][c];
+  const confGrid = currentConfGrid();
+  const conf = confGrid && confGrid[r] ? confGrid[r][c] : null;
+  const confTxt = conf != null ? ` (${conf}%)` : "";
+  const algData = currentAlgCells();
+  if (algData && S.nn) {
+    const av = algData[r][c];
+    const eq = av === v ? "=" : "≠";
+    $("hover").textContent = `(${r}, ${c}): Alg ${stateName(av)} ${eq} ${S.nn.model.toUpperCase()} ${stateName(v)}${confTxt}`;
+  } else if (S.nn && conf != null) {
+    $("hover").textContent = `(${r}, ${c}): ${stateName(v)} • încredere ${conf}%`;
+  } else {
+    $("hover").textContent = `(${r}, ${c}): ${stateName(v)}`;
+  }
 }
 canvas.addEventListener("mousedown", (ev) => {
   if (S.idx !== 0) { status("Desenarea se face doar pe generația 0 (apasă ⏮).", ""); return; }
@@ -572,18 +935,68 @@ canvas.addEventListener("mousedown", (ev) => {
 window.addEventListener("mouseup", () => painting = false);
 canvas.addEventListener("mousemove", (ev) => {
   if (painting) paintAt(ev);
-  const pos = cellAt(ev);
-  if (!pos || !S.definition) { $("hover").textContent = ""; return; }
-  const [r, c] = pos;
-  let v, gen;
-  if (layout.spaceTime) { const s = S.states[r]; if (!s) { $("hover").textContent = ""; return; } v = s.cells[0][c]; gen = s.gen; }
-  else { v = currentCells()[r][c]; gen = (S.states[S.idx] || { gen: 0 }).gen; }
-  $("hover").textContent = layout.spaceTime ? `gen ${gen}, col ${c}: ${stateName(v)}` : `(${r}, ${c}): ${stateName(v)}`;
+  updateHover(ev, canvas);
 });
 canvas.addEventListener("mouseleave", () => $("hover").textContent = "");
+algCanvas.addEventListener("mousemove", (ev) => updateHover(ev, algCanvas));
+algCanvas.addEventListener("mouseleave", () => $("hover").textContent = "");
 
 // ---------------------------------------------------------------- analiză
+function renderNnAnalysis() {
+  const sec = $("nnSection");
+  if (!S.nn) { sec.style.display = "none"; return; }
+  sec.style.display = "block";
+  const N = S.nn;
+  const curGen = (S.states[S.idx] || { gen: 0 }).gen;
+  const stepInfo = (N.per_step && N.per_step[S.idx]) || null;
+  const accTag = N.test_grid_acc != null ? ` (test ${N.test_grid_acc}%)` : "";
+  const timeTxt = N.compare && S.algElapsedMs != null
+    ? `${S.elapsedMs} ms (alg: ${S.algElapsedMs} ms)`
+    : `${S.elapsedMs} ms`;
+
+  let rows = `
+    <dt>Model</dt><dd>${N.model.toUpperCase()}${accTag}</dd>
+    <dt>Antrenat pe</dt><dd>${N.trained_size[0]}×${N.trained_size[1]}, ${N.trained_boundary}</dd>
+    <dt>Timp inferență</dt><dd>${timeTxt}</dd>`;
+
+  if (N.compare) {
+    const allOk = N.first_diff_gen === null;
+    const pct = N.total_steps ? Math.round((N.identical_steps / N.total_steps) * 100) : 100;
+    const idColor = allOk ? "var(--ok)" : (pct >= 70 ? "var(--warn)" : "var(--err)");
+    let diffHtml = `<span style="color:var(--ok)">niciuna</span>`;
+    if (N.first_diff_gen !== null) {
+      const idx = S.states.findIndex((s) => s.gen === N.first_diff_gen);
+      diffHtml = idx >= 0
+        ? `<a id="jumpFirstDiff" data-i="${idx}">gen. ${N.first_diff_gen}</a>`
+        : `<span style="color:var(--err)">gen. ${N.first_diff_gen}</span>`;
+    }
+    rows += `
+      <dt>Pași identici</dt><dd style="color:${idColor}">${N.identical_steps} / ${N.total_steps} (${pct}%)</dd>
+      <dt>Prima diferență</dt><dd>${diffHtml}</dd>`;
+  }
+
+  if (stepInfo && curGen > 0) {
+    if (N.compare && stepInfo.diff_cells !== null) {
+      const cCol = stepInfo.diff_cells === 0 ? "var(--ok)" : "var(--err)";
+      rows += `<dt>Gen. ${curGen} diferențe</dt><dd style="color:${cCol}">${stepInfo.diff_cells} (${stepInfo.cell_acc}%)</dd>`;
+    }
+    rows += `<dt>Încredere (gen. ${curGen})</dt><dd>min ${stepInfo.min_conf}% • med ${stepInfo.mean_conf}%</dd>`;
+  } else {
+    rows += `<dt>Încredere rollout</dt><dd>min ${N.min_conf}% • med ${N.mean_conf}%</dd>`;
+  }
+
+  $("nnSummary").innerHTML = rows;
+  const jump = $("jumpFirstDiff");
+  if (jump) jump.onclick = () => { stop(); goTo(+jump.dataset.i); };
+
+  const notes = [];
+  if (N.warnings && N.warnings.length) notes.push(...N.warnings);
+  if (N.compare) notes.push("Rollout autoregresiv: la fiecare pas, rețeaua primește doar propria predicție anterioară.");
+  $("nnSummaryNote").textContent = notes.join(" ");
+}
+
 function renderAnalysis() {
+  renderNnAnalysis();
   const sum = $("summary"), note = $("summaryNote");
   const A = S.analysis;
   if (!A) {
@@ -740,12 +1153,14 @@ async function openExperiment(file) {
   stop();
   try {
     const d = await api("/api/experiment?file=" + encodeURIComponent(file));
+    S.presetFile = null;
     if (d.automaton) $("editor").value = pretty(d.automaton);
     $("presetDesc").textContent = "Experiment încărcat: " + file;
     setParams(d.params);
     applyDefinition(d.definition, null);
-    S.states = d.states; S.analysis = d.analysis; S.initCells = d.states[0].cells; S.configCells = S.initCells;
-    S.idx = 0; S.dirty = false; computeNumRange(); updateTimeline(); renderAll();
+    S.states = d.states; S.algStates = null; S.nn = null;
+    S.analysis = d.analysis; S.initCells = d.states[0].cells; S.configCells = S.initCells;
+    S.idx = 0; S.dirty = false; computeNumRange(); updateTimeline(); updateNnPanel(); renderAll();
     status(`Experiment încărcat: ${file}`, "ok");
   } catch (e) { status(e.message, "err"); }
 }
@@ -763,6 +1178,10 @@ $("editor").addEventListener("keydown", (e) => {
 });
 $("applyInit").onclick = () => regenerateInitial($("initMode").value);
 ["width", "height"].forEach((id) => $(id).addEventListener("change", () => regenerateInitial("fit")));
+$("boundary").addEventListener("change", updateNnPanel);
+$("simEngine").addEventListener("change", updateNnPanel);
+$("nnCompare").addEventListener("change", updateRunButtonText);
+$("nnFit8Btn").onclick = () => fitGridForNn().catch((e) => status(e.message, "err"));
 $("runBtn").onclick = run;
 $("playBtn").onclick = () => S.playing ? stop() : play();
 $("firstBtn").onclick = () => { stop(); goTo(0); };
@@ -773,6 +1192,7 @@ $("slider").oninput = () => { stop(); goTo(+$("slider").value); };
 $("speed").onchange = () => { if (S.playing) play(); };
 $("spaceTime").onchange = drawGrid;
 $("gridLines").onchange = drawGrid;
+$("showConf").onchange = drawGrid;
 $("patternBtn").onclick = searchPattern;
 $("patternFromSel").onclick = patternFromCurrent;
 $("saveBtn").onclick = saveExperiment;
