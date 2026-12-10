@@ -1,0 +1,22 @@
+# Example for the networks. Change the game line and the 8x8 grid, then run:
+#     .\nn example.txt          (1 step)
+#     .\nn example.txt 100      (100 steps, max 1000)
+#
+# Games and their symbols:
+#   forest_fire   .  empty    T  tree     F  fire
+#   brians_brain  .  off      F  firing   D  dying
+#   langtons_ant  .  white    #  black
+#                 ant on white:  ^ > v <   (facing N E S W)
+#                 ant on black:  n e s w   (facing N E S W)
+#
+# Comment lines start with "# " (hash + space). Grid rows have no spaces.
+
+game: forest_fire
+.T......
+.T......
+.T..TTTF
+.T.T...T
+.TTTT.F.
+.TT.....
+TTT.T.TT
+TFT.T...

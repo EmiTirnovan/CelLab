@@ -1,26 +1,32 @@
 """
-Antrenarea rețelei care prezice pasul următor din Forest Fire.
+Antrenarea rețelei care prezice pasul următor al unui automat celular.
 
-Rulare (din rădăcina proiectului sau din notebook):
-    python nn_forest_fire/train.py                 # MLP cu 5 straturi (implicit)
-    python nn_forest_fire/train.py --model cnn     # varianta convoluțională
+Rulare (din rădăcina proiectului):
+    python nn_forest_fire/train.py                                # Forest Fire, MLP
+    python nn_forest_fire/train.py --model cnn                    # Forest Fire, CNN
+    python nn_forest_fire/train.py --game brians_brain            # Brian's Brain, MLP
+    python nn_forest_fire/train.py --game langtons_ant --model cnn
+
+Jocurile disponibile și fișierele lor sunt în games.py. Pentru fiecare joc se iau
+de acolo: setul de date, funcția care îl încarcă (load_and_prepare_data din
+train_<joc>_nn.py, 80% train / 20% test), numărul de stări, marginile (FIXED/WRAP)
+și fișierul în care se salvează rețeaua.
 
 Într-un notebook:
     import sys; sys.path.insert(0, "nn_forest_fire")
-    from train import train, CONFIG
-    model, history = train({**CONFIG, "epochs": 20})
+    from train import train
+    model, history = train({"game": "brians_brain", "model": "cnn"})
 
-Date: dataset/forest_fire_dataset.npz, împărțit cu load_and_prepare_data()
-din train_forest_fire_nn.py (80% train / 20% test). Din train se mai scoate
-un set de VALIDARE (val_ratio) folosit în timpul antrenării pentru alegerea
-celui mai bun model. Setul de test e folosit o singură dată, la final.
-
-La final se salvează NN_forest_fire_save.pt: greutăți, bias-uri, statistici
-LayerNorm, configurația modelului și metricile, tot ce trebuie ca verify.py
-să reconstruiască rețeaua și să ruleze un singur pas.
+Din train se mai scoate un set de VALIDARE (val_ratio) folosit în timpul antrenării
+pentru alegerea celui mai bun model. Setul de test e folosit o singură dată, la final.
+Fișierul salvat conține greutățile, bias-urile, statisticile LayerNorm, configurația
+(inclusiv jocul) și metricile: tot ce trebuie ca verify.py / predict_one.py
+să reconstruiască rețeaua.
 """
 
 import argparse
+import importlib
+import math
 import os
 import sys
 import time
@@ -35,25 +41,24 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 sys.path.insert(0, HERE)
 
+from games import game_info, path  # noqa: E402
 from model import build_model  # noqa: E402
-from train_forest_fire_nn import load_and_prepare_data  # noqa: E402
 
 CONFIG = {
-    "npz_path": os.path.join(ROOT, "dataset", "forest_fire_dataset.npz"),
-    "save_path": os.path.join(HERE, "NN_forest_fire_save.pt"),
-    "height": 8,
-    "width": 8,
+    "game": "forest_fire",   # vezi games.py
+    "npz_path": None,        # implicit: din games.py
+    "save_path": None,       # implicit: din games.py (separat pentru mlp / cnn)
     "model": "mlp",          # "mlp" (5 straturi dense) sau "cnn"
     "num_layers": 5,
     "hidden": 512,           # neuroni per strat ascuns (doar MLP)
     "cnn_channels": 64,      # canale per strat (doar CNN)
-    "dropout": 0.0,          # regula e deterministă: nu e nevoie de multă regularizare
+    "dropout": 0.0,          # regulile sunt deterministe: nu e nevoie de multă regularizare
     "epochs": 60,            # se poate opri mai devreme (early stopping, vezi "patience")
     "batch_size": 512,
     "lr": 2e-3,              # lr maxim pentru OneCycle
     "weight_decay": 1e-4,
     "label_smoothing": 0.0,
-    "class_weights": None,   # ex. [1.0, 3.0, 1.0] dacă Tree e prezis prost (e rar în y)
+    "class_weights": None,   # ex. --class_weights 1,3,1 dacă o stare rară e prezisă prost
     "val_ratio": 0.1,
     "test_ratio": 0.2,
     "seed": 42,
@@ -71,10 +76,32 @@ def get_device() -> torch.device:
     return torch.device("cpu")
 
 
+def resolve_config(cfg: dict) -> dict:
+    """Completează configurația cu datele jocului (stări, margini, fișiere)."""
+    cfg = {**CONFIG, **(cfg or {})}
+    info = game_info(cfg["game"])
+    cfg["npz_path"] = path(cfg["npz_path"] or info["npz"])
+    cfg["save_path"] = path(cfg["save_path"] or info[cfg["model"]])
+    cfg["loader"] = info["loader"]
+    cfg["num_states"] = info["num_states"]
+    cfg["boundary"] = info["boundary"]
+    cfg["symbols"] = info["symbols"]
+    return cfg
+
+
 def make_loaders(cfg: dict):
-    X_train, y_train, X_test, y_test = load_and_prepare_data(
+    loader = importlib.import_module(cfg["loader"])   # ex. train_brians_brain_nn
+    X_train, y_train, X_test, y_test = loader.load_and_prepare_data(
         npz_path=cfg["npz_path"], test_ratio=cfg["test_ratio"], seed=cfg["seed"]
     )
+    side = math.isqrt(X_train.shape[1])
+    if side * side != X_train.shape[1]:
+        raise ValueError(f"Hărțile din {cfg['npz_path']} nu sunt pătrate ({X_train.shape[1]} celule).")
+    cfg["height"] = cfg["width"] = side
+    top = int(max(X_train.max(), y_train.max()))
+    if top >= cfg["num_states"]:
+        raise ValueError(f"Datele conțin starea {top}, dar jocul are doar {cfg['num_states']} stări.")
+
     # Batch-ul de verificare (validare), scos din setul de train
     n_val = int(len(X_train) * cfg["val_ratio"])
     X_val, y_val = X_train[:n_val], y_train[:n_val]
@@ -88,55 +115,52 @@ def make_loaders(cfg: dict):
     train_dl = DataLoader(ds(X_train, y_train), batch_size=bs, shuffle=True, drop_last=True, pin_memory=pin)
     val_dl = DataLoader(ds(X_val, y_val), batch_size=bs * 4, pin_memory=pin)
     test_dl = DataLoader(ds(X_test, y_test), batch_size=bs * 4, pin_memory=pin)
+    print(f"joc={cfg['game']}  stări={cfg['num_states']}  margini={cfg['boundary']}  hartă={side}x{side}")
     print(f"train={len(X_train)}  val={len(X_val)}  test={len(X_test)}")
     return train_dl, val_dl, test_dl
 
 
 @torch.no_grad()
 def evaluate(model, loader, loss_fn, device, cfg) -> dict:
-    """Pierdere, acuratețe per celulă și acuratețe per grilă (toate 64 celulele corecte)."""
+    """Pierdere, acuratețe per celulă, per grilă (toate celulele corecte) și per stare."""
     model.eval()
-    h, w = cfg["height"], cfg["width"]
+    h, w, s = cfg["height"], cfg["width"], cfg["num_states"]
     total_loss = cells_ok = grids_ok = n = 0
-    per_class_ok = torch.zeros(3)
-    per_class_tot = torch.zeros(3)
+    per_state_ok = torch.zeros(s)
+    per_state_tot = torch.zeros(s)
     for xb, yb in loader:
         xb, yb = xb.to(device), yb.to(device)
         target = yb.view(-1, h, w)
         logits = model(xb)
         total_loss += loss_fn(logits, target).item() * len(xb)
-        pred = logits.argmax(dim=1)
-        ok = pred == target
+        ok = logits.argmax(dim=1) == target
         cells_ok += ok.sum().item()
         grids_ok += ok.flatten(1).all(dim=1).sum().item()
-        for c in range(3):
-            mask = target == c
-            per_class_tot[c] += mask.sum().item()
-            per_class_ok[c] += (ok & mask).sum().item()
+        per_state_tot += torch.bincount(target.flatten(), minlength=s).cpu().float()
+        per_state_ok += torch.bincount(target[ok], minlength=s).cpu().float()
         n += len(xb)
     return {
         "loss": total_loss / n,
         "cell_acc": cells_ok / (n * h * w),
         "grid_acc": grids_ok / n,
-        "acc_empty": (per_class_ok[0] / per_class_tot[0].clamp(min=1)).item(),
-        "acc_tree": (per_class_ok[1] / per_class_tot[1].clamp(min=1)).item(),
-        "acc_fire": (per_class_ok[2] / per_class_tot[2].clamp(min=1)).item(),
+        "acc_per_state": (per_state_ok / per_state_tot.clamp(min=1)).tolist(),
+        "count_per_state": per_state_tot.long().tolist(),
     }
 
 
-def save_checkpoint(path, model, cfg, epoch, metrics, optimizer=None) -> None:
+def save_checkpoint(path_, model, cfg, epoch, metrics, optimizer=None) -> None:
     torch.save({
         "model_state": model.state_dict(),   # toate greutățile, bias-urile, LayerNorm
-        "config": cfg,                       # ca să putem reconstrui exact arhitectura
+        "config": cfg,                       # ca să putem reconstrui exact arhitectura (și jocul)
         "epoch": epoch,
         "metrics": metrics,
         "optimizer_state": optimizer.state_dict() if optimizer else None,
         "torch_version": torch.__version__,
-    }, path)
+    }, path_)
 
 
 def train(cfg: dict | None = None):
-    cfg = {**CONFIG, **(cfg or {})}
+    cfg = resolve_config(cfg)
     torch.manual_seed(cfg["seed"])
     np.random.seed(cfg["seed"])
     device = get_device()
@@ -144,8 +168,7 @@ def train(cfg: dict | None = None):
 
     train_dl, val_dl, test_dl = make_loaders(cfg)
     model = build_model(cfg).to(device)
-    print(model)
-    print(f"parametri: {sum(p.numel() for p in model.parameters()):,}")
+    print(f"model: {cfg['model'].upper()}  parametri: {sum(p.numel() for p in model.parameters()):,}")
 
     weights = torch.tensor(cfg["class_weights"], device=device) if cfg["class_weights"] else None
     loss_fn = nn.CrossEntropyLoss(weight=weights, label_smoothing=cfg["label_smoothing"])
@@ -229,18 +252,28 @@ def train(cfg: dict | None = None):
     print(f"cel mai bun model: epoca {ckpt['epoch']}")
     print(f"TEST | loss {test['loss']:.6f} | acc celule {100 * test['cell_acc']:.3f}% | "
           f"grile 100% corecte {100 * test['grid_acc']:.3f}%")
-    print(f"TEST pe stări | empty {100 * test['acc_empty']:.3f}% | tree {100 * test['acc_tree']:.3f}% | "
-          f"fire {100 * test['acc_fire']:.3f}%")
+    parts = [f"'{cfg['symbols'][i]}' {100 * a:.3f}%" for i, a in enumerate(test["acc_per_state"])
+             if test["count_per_state"][i] > 0]
+    print("TEST pe stări | " + " | ".join(parts))
     save_checkpoint(cfg["save_path"], model, cfg, ckpt["epoch"],
                     {"val": ckpt["metrics"], "test": test, "train_time_s": train_time})
     print(f"salvat: {cfg['save_path']}")
     return model, history
 
 
-if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
+def _parse_args() -> dict:
+    ap = argparse.ArgumentParser(description="Antrenează MLP / CNN pentru un joc din games.py")
     for k, v in CONFIG.items():
-        if isinstance(v, bool) or v is None or isinstance(v, list):
-            continue
-        ap.add_argument(f"--{k}", type=type(v), default=v)
-    train(vars(ap.parse_args()))
+        if k == "class_weights":
+            ap.add_argument("--class_weights", type=lambda s: [float(x) for x in s.split(",")], default=None)
+        elif k == "model":
+            ap.add_argument("--model", choices=["mlp", "cnn"], default=v)
+        elif v is None:
+            ap.add_argument(f"--{k}", type=str, default=None)
+        else:
+            ap.add_argument(f"--{k}", type=type(v), default=v)
+    return vars(ap.parse_args())
+
+
+if __name__ == "__main__":
+    train(_parse_args())
