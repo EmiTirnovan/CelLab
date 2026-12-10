@@ -57,7 +57,6 @@ def print_samples(X: np.ndarray, y: np.ndarray, width: int = 6, height: int = 6,
 
 
 def train_baseline_mlp(X_train: np.ndarray, y_train: np.ndarray, X_test: np.ndarray, y_test: np.ndarray) -> None:
-    """Punct de plecare rapid cu MLPClassifier din scikit-learn (dacă este instalat)."""
     try:
         from sklearn.neural_network import MLPClassifier
     except ImportError:
